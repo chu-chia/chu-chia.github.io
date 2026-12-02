@@ -247,4 +247,28 @@ function ticket(count) {
   return build(parts, count, [0.25, -0.5, 0.08])
 }
 
-export const WIREFRAMES = { phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }
+// 關於我：富士山（山稜線＋山頂積雪）、前方鳥居、後面一顆太陽
+function fuji(count) {
+  const parts = []
+  const ridge = [[-2.3, -1.2], [-1.3, -0.55], [-0.55, 0.55], [-0.28, 0.92], [0.28, 0.92], [0.55, 0.55], [1.3, -0.55], [2.3, -1.2]]
+  for (let i = 0; i < ridge.length - 1; i++) {
+    const [ax, ay] = ridge[i], [bx, by] = ridge[i + 1]
+    parts.push([seg([ax, ay, -0.6], [bx, by, -0.6]), Math.hypot(bx - ax, by - ay) * 1.6])
+  }
+  // 積雪鋸齒線
+  const snow = [[-0.62, 0.42], [-0.42, 0.28], [-0.25, 0.45], [-0.05, 0.25], [0.15, 0.44], [0.36, 0.27], [0.62, 0.42]]
+  for (let i = 0; i < snow.length - 1; i++) parts.push([seg([...snow[i], -0.6], [...snow[i + 1], -0.6]), 0.35])
+  parts.push([() => { const x = (R() - 0.5) * 0.5; const top = 0.92; const y = lerp(0.45, top, R()); return Math.abs(x) < (top - y) * 0.8 + 0.25 ? [x, y, -0.6] : [x * 0.4, top - 0.02, -0.6] }, 0.6])
+  parts.push([ring(1.35, 0.85, -0.9, 0.42), 2.6 * 0.9])
+  // 鳥居：放在左前方，比山小，不要跟山重疊
+  const tz = 0.6, tx = -1.75, ts = 0.6
+  const T = (x, y) => [tx + x * ts, -1.25 + (y + 1.25) * ts, tz]
+  parts.push([seg(T(-0.62, -1.25), T(-0.52, 0.0)), 0.9], [seg(T(0.62, -1.25), T(0.52, 0.0)), 0.9])
+  parts.push([seg(T(-0.85, 0.12), T(0.85, 0.12)), 1.1], [seg(T(-0.95, 0.24), T(0.95, 0.24)), 1.2])
+  parts.push([seg(T(-0.7, -0.18), T(0.7, -0.18)), 0.8], [seg(T(0, -0.18), T(0, 0.12)), 0.2])
+  // 地面水平線
+  parts.push([seg([-2.4, -1.25, 0], [2.4, -1.25, 0]), 1.6])
+  return build(parts, count, [0.08, -0.2, 0])
+}
+
+export const WIREFRAMES = { fuji, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }

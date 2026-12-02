@@ -74,9 +74,14 @@ void main(){
   vec2 dm=pos.xy-uMouse.xy;
   float md=length(dm);
   float fall=smoothstep(1.3,0.,md)*uMouseActive;
-  float spd=length(uMouseVel.xy);
+  // 滑鼠速度封頂：甩得再快，粒子也只被撥開一小段
+  vec3 mv=uMouseVel;
+  float spd=length(mv.xy);
+  if(spd>5.){mv*=5./spd;spd=5.;}
   vec3 radial=vec3(normalize(dm+1e-5),(r-.5)*1.4);
-  acc+=(uMouseVel*(2.4+r*2.6)+radial*(.25+spd*1.4))*fall*(7.+r*6.);
+  acc+=(mv*(1.2+r*1.2)+radial*(.3+spd*.5))*fall*(4.+r*3.);
+  // 被撥離目標超過一定距離就強力拉回（換頁期間不作用，以免影響轉場）
+  acc+=toT*smoothstep(.35,1.1,dist)*28.*(1.-uChaos);
 
   // 點擊爆開：一次性的往外衝量
   vec3 bd=pos-uBurstOrigin;
@@ -84,7 +89,8 @@ void main(){
   acc+=normalize(bd+vec3(1e-4,0.,0.)+(nx.xyz-.5)*.05)*uBurst*smoothstep(4.,0.,bl)*(40.+r*80.);
 
   vel+=acc*uDt;
-  vel*=exp(-uDamp*uDt);
+  // 離目標越遠阻尼越大：被撥開的粒子很快煞住，不會飛太遠
+  vel*=exp(-(uDamp+loose*3.)*uDt);
   gl_FragColor=vec4(vel,1.);
 }
 `

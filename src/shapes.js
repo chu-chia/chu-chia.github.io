@@ -3,6 +3,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WIREFRAMES } from './wireframes.js'
+import { skills } from './content.js'
+
+const SKILL_WORDS = skills.cloud
 
 // 每個形狀的設定：model＝GLB 檔，rot＝擺正用的旋轉（弧度），size＝外接球半徑。
 export const SHAPES = {
@@ -89,7 +92,7 @@ async function sampleModel(loader, cfg, count) {
 }
 
 // 把文字畫到 canvas 上，用有顏色的像素當粒子位置。
-export function sampleText(text, count, width = 6.4) {
+export function sampleText(text, count, width = 6.4, font = '300 420px "Noto Sans TC", sans-serif') {
   const c = document.createElement('canvas')
   const W = 1600
   const H = 560
@@ -99,7 +102,7 @@ export function sampleText(text, count, width = 6.4) {
   ctx.fillStyle = '#fff'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
-  ctx.font = `300 420px "Noto Sans TC", sans-serif`
+  ctx.font = font
   ctx.fillText(text, W / 2, H / 2 + 10)
   const data = ctx.getImageData(0, 0, W, H).data
   const pts = []
@@ -117,6 +120,58 @@ export function sampleText(text, count, width = 6.4) {
     out[i * 3 + 1] = -(pts[j + 1] - H / 2 + (rand() - 0.5) * 2) * k + 0.35
     out[i * 3 + 2] = (rand() - 0.5) * 0.12
   }
+  return out
+}
+
+// 技能雲：技能名稱用粒子寫出來，錯落排成幾行，前後深度不同
+function sampleWordCloud(words, count) {
+  const c = document.createElement('canvas')
+  const W = 900, H = 160
+  c.width = W
+  c.height = H
+  const ctx = c.getContext('2d')
+  // 每行放的字，大小依序遞減
+  const rows = [[0, 1], [2, 3, 4], [5, 6], [7, 8, 9], [10, 11]]
+  const items = []
+  rows.forEach((idx, r) => {
+    const sizes = idx.map((i) => (i < 2 ? 1.35 : i < 5 ? 1.05 : 0.85))
+    ctx.font = '300 110px Inter, sans-serif'
+    const widths = idx.map((i, j) => ctx.measureText(words[i]).width * sizes[j] * (2.2 / W) * 1.1)
+    const gap = 0.7
+    const total = widths.reduce((x, y) => x + y, 0) + gap * (idx.length - 1)
+    let x = -total / 2 + (r % 2 ? 0.25 : -0.25)
+    idx.forEach((i, j) => {
+      items.push({ word: words[i], cx: x + widths[j] / 2, cy: 1.7 - r * 0.85, cz: ((i * 37) % 7) / 7 - 0.5, size: sizes[j] })
+      x += widths[j] + gap
+    })
+  })
+  const per = items.map((it) => {
+    ctx.clearRect(0, 0, W, H)
+    ctx.fillStyle = '#fff'
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.font = '300 110px Inter, sans-serif'
+    ctx.fillText(it.word, W / 2, H / 2)
+    const d = ctx.getImageData(0, 0, W, H).data
+    const pts = []
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3] > 140) pts.push(x, y)
+    return pts
+  })
+  const weight = per.map((p, i) => p.length * items[i].size * items[i].size)
+  const total = weight.reduce((x, y) => x + y, 0)
+  const out = new Float32Array(count * 3)
+  let i = 0
+  items.forEach((it, w) => {
+    const pts = per[w]
+    const k = (2.2 / W) * it.size
+    const m = w === items.length - 1 ? count - i : Math.round((weight[w] / total) * count)
+    for (let j = 0; j < m && i < count; j++, i++) {
+      const q = Math.floor(rand() * (pts.length / 2)) * 2
+      out[i * 3] = it.cx + (pts[q] - W / 2) * k
+      out[i * 3 + 1] = it.cy - (pts[q + 1] - H / 2) * k
+      out[i * 3 + 2] = it.cz + (rand() - 0.5) * 0.03
+    }
+  })
   return out
 }
 
@@ -176,6 +231,12 @@ export async function loadShapes(names, count, onProgress) {
       if (name === 'name') {
         await document.fonts.load('300 420px "Noto Sans TC"', '朱嘉瑋')
         result[name] = sampleText('朱嘉瑋', count)
+      } else if (name === 'hello') {
+        await document.fonts.load('200 300px Inter', 'Say Hello')
+        result[name] = sampleText('Say Hello', count, 6, '200 300px Inter, sans-serif')
+      } else if (name === 'skills') {
+        await document.fonts.load('300 92px Inter', 'React')
+        result[name] = sampleWordCloud(SKILL_WORDS, count)
       } else if (name === 'ar') {
         result[name] = await sampleArWorkspace(loader, count)
       } else if (WIREFRAMES[name]) {

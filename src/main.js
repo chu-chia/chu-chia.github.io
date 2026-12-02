@@ -8,7 +8,7 @@ import { ParticleMorph } from './particles.js'
 import { loadShapes } from './shapes.js'
 import { createBackground, createDust } from './background.js'
 import { Sound } from './audio.js'
-import { hero, projects } from './content.js'
+import { hero, projects, about, skills, contact } from './content.js'
 
 const params = new URLSearchParams(location.search)
 const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
@@ -58,7 +58,43 @@ function projectHTML(p, i) {
   </section>`
 }
 
-$sections.innerHTML = heroHTML() + projects.map(projectHTML).join('')
+function aboutHTML(n) {
+  return `
+  <section class="section project" id="about" data-shape="${about.shape}">
+    <div class="section-inner">
+      <p class="p-index mono"><i>${pad(n)}</i>${about.zh}</p>
+      <h2 class="p-title">${about.title}</h2>
+      ${about.body.map((t) => `<p class="p-line">${t}</p>`).join('')}
+      <div class="p-tags mono">${about.interests.map((t) => `<span>${t}</span>`).join('')}</div>
+    </div>
+  </section>`
+}
+
+function skillsHTML(n) {
+  return `
+  <section class="section project" id="skills" data-shape="${skills.shape}">
+    <div class="section-inner">
+      <p class="p-index mono"><i>${pad(n)}</i>${skills.zh}</p>
+      <h2 class="p-title">${skills.title}</h2>
+      <dl class="skill-list">${skills.groups.map(([k, v]) => `<div><dt class="mono">${k}</dt><dd>${v}</dd></div>`).join('')}</dl>
+    </div>
+  </section>`
+}
+
+function contactHTML(n) {
+  return `
+  <section class="section hero contact" id="contact" data-shape="${contact.shape}" data-layout="center">
+    <div class="section-inner">
+      <p class="p-index mono"><i>${pad(n)}</i>${contact.zh}</p>
+      <p class="p-line">${contact.line}</p>
+      <ul class="contact-list">${contact.links.map(([k, v, href]) => `<li><a href="${href}" target="_blank" rel="noopener"><span class="mono">${k}</span>${v}</a></li>`).join('')}</ul>
+      <p class="credits">${contact.credits}</p>
+    </div>
+  </section>`
+}
+
+const n = projects.length
+$sections.innerHTML = heroHTML() + projects.map(projectHTML).join('') + aboutHTML(n + 1) + skillsHTML(n + 2) + contactHTML(n + 3)
 const sectionEls = [...document.querySelectorAll('.section')]
 
 /* ---------- three ---------- */
@@ -90,7 +126,7 @@ composer.addPass(new OutputPass())
 
 /* ---------- 版面：粒子放哪裡 ---------- */
 function layoutFor(index) {
-  const isHero = index === 0
+  const isHero = index === 0 || sectionEls[index].dataset.layout === 'center'
   const visibleW = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect
   if (isMobile) {
     const scale = isHero ? (visibleW * 0.86) / 6.4 : (visibleW * 0.82) / 4.8
@@ -121,7 +157,7 @@ function goTo(index) {
   const el = sectionEls[index]
   const shape = shapes[el.dataset.shape]
   sectionEls.forEach((s, i) => s.classList.toggle('active', i === index))
-  document.getElementById('counter').textContent = `${pad(index)} / ${pad(projects.length)}`
+  document.getElementById('counter').textContent = `${pad(index)} / ${pad(sectionEls.length - 1)}`
   if (!shape) return
   morph.setTarget(shape)
   const l = layoutFor(index)
@@ -130,7 +166,7 @@ function goTo(index) {
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
   gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
   gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
-  gsap.to({ v: spin }, { v: index === 0 ? 0.08 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
+  gsap.to({ v: spin }, { v: index === 0 ? 0.08 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
 

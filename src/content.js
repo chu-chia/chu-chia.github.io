@@ -158,3 +158,44 @@ export const projects = [
     shots: [],
   },
 ]
+
+export const about = {
+  shape: 'fuji',
+  title: 'About',
+  zh: '關於我',
+  body: [
+    '我是朱嘉瑋，英文名 Allen。想到一個點子就想把它做出來：從網頁前後端、資料庫，到 ESP32、樹莓派和 AR 眼鏡都會碰，喜歡讓軟體和真實世界接起來。',
+    '寫程式以外的時間，大多在騎我的 Ninja 400 跑山，或是去日本旅行，回來再把一路拍的畫面剪成影片。騎跡這個專案，就是從跟朋友騎車常走散開始的。',
+  ],
+  interests: ['重機 · Ninja 400', '旅行 · 日本', '硬體 · ESP32', '影片剪輯'],
+}
+
+export const skills = {
+  shape: 'skills',
+  title: 'Skills',
+  zh: '技能',
+  cloud: ['React', 'Spring Boot', 'TypeScript', 'Python', 'Redis', 'Swift', 'three.js', 'Java', 'ESP32', 'Docker', 'SQL', 'OpenCV'],
+  groups: [
+    ['語言', 'TypeScript／JavaScript、Java、Python、Swift、SQL、GLSL'],
+    ['前端', 'React、Vite、three.js、MapLibre GL、Ant Design、SwiftUI'],
+    ['後端', 'Spring Boot、FastAPI、REST API、WebSocket、SSE'],
+    ['資料', 'Redis（GEO／Streams／TimeSeries／Search）、MariaDB、MySQL'],
+    ['工具', 'Docker、GitLab CI、Git、Linux、Claude Code'],
+    ['硬體', 'ESP32-S3、Raspberry Pi、Arduino、BLE HID、IMU'],
+    ['其他', 'OpenCV、MediaPipe、WebRTC、LLM 工具呼叫、影片剪輯'],
+  ],
+}
+
+export const contact = {
+  shape: 'hello',
+  title: 'Contact',
+  zh: '聯絡我',
+  line: '想聊專案、一起做東西，或只是想約騎車，都歡迎找我。',
+  links: [
+    ['EMAIL', 'jerry.20070419@gmail.com', 'mailto:jerry.20070419@gmail.com'],
+    ['GITHUB', 'chu-chia', 'https://github.com/chu-chia'],
+    ['GITLAB', 'jerry.20070419', 'https://gitlab.com/jerry.20070419'],
+    ['INSTAGRAM', 'chu_wei.0419', 'https://www.instagram.com/chu_wei.0419/'],
+  ],
+  credits: '3D 模型：Glasses by iPoly3D（CC0）、Motorcycle, Suzuki SV650 by Paul Spooner（CC-BY 3.0）· 背景照片：Misty night in Finland by Yrjö Jyske（CC BY 4.0）· 皆經調色與轉換',
+}
