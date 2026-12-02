@@ -11,11 +11,130 @@ const SKILL_WORDS = skills.cloud
 // 每個形狀的設定：model＝GLB 檔，rot＝擺正用的旋轉（弧度），size＝外接球半徑。
 export const SHAPES = {
   ar: { model: '/models/ar-glasses.glb', rot: [0.25, -0.5, 0], size: 1.05 },
-  ride: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
   ninja: { points: '/models/ninja-h2r-points.bin' },
+  // Elementza Bike Helmet：稜線 60%＋表面 40% 取樣，已轉成側前方角度
+  helmet: { points: '/models/helmet-elementza-points.bin' },
+  // 騎跡頁和首頁同一台 H2R，轉成斜側面
+  ride: { points: '/models/ninja-h2r-points.bin', rot: [0.08, -0.3, 0] },
 }
 
 const rand = () => Math.random()
+
+// 線條細的形狀粒子太密會疊成一團亮光，看不出細節。
+// 這裡設定每個形狀最多顯示幾顆（以桌機 268×268 顆為準，手機粒子少、形狀畫得小，依總數開根號縮小），
+// 多的移到相機看不到的遠處（main.js 相機 z=9，距離 >16 透明）。
+export const VISIBLE = {
+  helmet: 49000,
+  tower101: 43000,
+  chip: 36000,
+  clapper: 35000,
+  gamepad: 34000,
+  coins: 41000,
+  luggage: 35000,
+  skills: 34000,
+  hello: 32000,
+  ninja: 55000,
+  esp32: 67000,
+  camera: 57000,
+  ride: 47000,
+}
+export const FULL = 268 * 268
+
+// H2R 點雲車身太密、輪胎太稀：把車身的粒子搬到輪胎上。
+// 數值是輪胎佔全部粒子的比例（原始約 0.15）；輪子位置是點雲側面投影量出來的（x, y, 半徑）。
+export const BALANCE = { ninja: 0.36, ride: 0.36 }
+const H2R_WHEELS = [[-1.41, -0.51, 0.7], [1.51, -0.61, 0.62]]
+const WHEELS = { ninja: H2R_WHEELS, ride: H2R_WHEELS }
+
+function balanceWheels(points, wheels, share) {
+  const n = points.length / 3
+  const tire = []
+  const body = []
+  for (let i = 0; i < n; i++) {
+    const x = points[i * 3], y = points[i * 3 + 1]
+    let inWheel = false
+    for (const [cx, cy, r] of wheels) {
+      const d = Math.hypot(x - cx, y - cy)
+      if (d < r + 0.03) inWheel = true
+      if (d > r * 0.6 && d < r + 0.03) { tire.push(i); break }
+    }
+    if (!inWheel) body.push(i)
+  }
+  const move = Math.min(body.length, Math.round(share * n) - tire.length)
+  if (move <= 0 || !tire.length) return points
+  // 輪胎和前叉、土除重疊的地方本來就密，依側面投影的格子密度挑目標：越稀疏越容易被補
+  const cell = (i) => `${Math.floor(points[i * 3] / 0.06)},${Math.floor(points[i * 3 + 1] / 0.06)}`
+  const dens = new Map()
+  for (const i of tire) dens.set(cell(i), (dens.get(cell(i)) || 0) + 1)
+  const counts = [...dens.values()].sort((a, b) => a - b)
+  const c0 = counts[Math.floor(counts.length * 0.3)]
+  const pickTire = () => {
+    for (let t = 0; t < 30; t++) {
+      const i = tire[Math.floor(rand() * tire.length)]
+      if (rand() < c0 / dens.get(cell(i))) return i
+    }
+    return tire[Math.floor(rand() * tire.length)]
+  }
+  // 隨機挑車身的點，改放到挑中的輪胎點旁邊
+  for (let k = 0; k < move; k++) {
+    const j = k + Math.floor(rand() * (body.length - k))
+    const from = body[j]
+    body[j] = body[k]
+    const to = pickTire()
+    for (let c = 0; c < 3; c++) points[from * 3 + c] = points[to * 3 + c] + (rand() - 0.5) * 0.025
+  }
+  return points
+}
+
+// 每個形狀未裁減的原始點，調整面板改數量時從這裡重算
+const ORIGINAL = {}
+
+// 依 VISIBLE 重算某個形狀要顯示的點（手機粒子少，依總數開根號縮小）
+export function visiblePoints(name) {
+  const src = ORIGINAL[name]
+  const n = src.length / 3
+  const rot = SHAPES[name]?.points && SHAPES[name].rot
+  if (!VISIBLE[name] && !BALANCE[name] && !rot) return src
+  // 正式網站不會再重算，直接在原陣列上改，省記憶體
+  let pts = import.meta.env.DEV ? src.slice() : src
+  if (BALANCE[name]) pts = balanceWheels(pts, WHEELS[name], BALANCE[name])
+  // 點雲的旋轉放在輪胎平衡之後（輪子位置是用原始側面座標量的）
+  if (rot) pts = rotatePoints(pts, rot)
+  if (VISIBLE[name]) pts = thin(pts, Math.round(VISIBLE[name] * Math.sqrt(n / FULL)))
+  return pts
+}
+
+function rotatePoints(points, rot) {
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...rot))
+  const v = new THREE.Vector3()
+  for (let i = 0; i < points.length; i += 3) {
+    v.set(points[i], points[i + 1], points[i + 2]).applyMatrix4(m)
+    points[i] = v.x
+    points[i + 1] = v.y
+    points[i + 2] = v.z
+  }
+  return points
+}
+
+function thin(points, keep) {
+  const n = points.length / 3
+  if (!keep || keep >= n) return points
+  // 打亂順序再取前 keep 顆，避免某一段線條整段消失
+  for (let i = n - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1))
+    for (let k = 0; k < 3; k++) {
+      const t = points[i * 3 + k]
+      points[i * 3 + k] = points[j * 3 + k]
+      points[j * 3 + k] = t
+    }
+  }
+  for (let i = keep; i < n; i++) {
+    points[i * 3] = (rand() - 0.5) * 24
+    points[i * 3 + 1] = (rand() - 0.5) * 16
+    points[i * 3 + 2] = -10 - rand() * 6
+  }
+  return points
+}
 
 // AR 工作台：前方一副 AR 眼鏡，後面一圈弧形排列的浮空視窗（3×2），就是專案實際在做的事。
 async function sampleArWorkspace(loader, count) {
@@ -241,8 +360,8 @@ export async function loadShapes(names, count, onProgress) {
         result[name] = sampleWordCloud(SKILL_WORDS, count)
       } else if (name === 'ar') {
         result[name] = await sampleArWorkspace(loader, count)
-      } else if (name === 'ninja') {
-        result[name] = await loadPointCloud(SHAPES.ninja.points, count)
+      } else if (SHAPES[name]?.points) {
+        result[name] = await loadPointCloud(SHAPES[name].points, count)
       } else if (WIREFRAMES[name]) {
         result[name] = WIREFRAMES[name](count)
       } else if (name === 'jarvis') {
@@ -250,6 +369,8 @@ export async function loadShapes(names, count, onProgress) {
       } else {
         result[name] = await sampleModel(loader, SHAPES[name], count)
       }
+      ORIGINAL[name] = result[name]
+      result[name] = visiblePoints(name)
       tick()
     }),
   )

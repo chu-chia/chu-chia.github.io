@@ -259,3 +259,18 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
   .section-inner { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 }
 @media (max-width: 760px) { .section.active { transition: padding-top 0.5s ease; } }
+
+/* 開發用亮度調整面板（只在 npm run dev 出現） */
+#tuner { position: fixed; right: 16px; top: 70px; z-index: 50; width: 280px; padding: 12px 14px; background: rgba(10, 12, 14, 0.85); border: 1px solid rgba(232, 236, 239, 0.2); border-radius: 10px; font: 12px/1.4 'Noto Sans TC', sans-serif; color: #e8ecef; cursor: auto; backdrop-filter: blur(8px); }
+#tuner * { cursor: auto; }
+#tuner b { display: block; font-weight: 500; margin-bottom: 6px; }
+#tuner label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-top: 8px; }
+#tuner output { font-family: var(--mono); color: #9fd3ff; }
+#tuner input[type='range'], #tuner select { grid-column: 1 / -1; width: 100%; accent-color: #e8ecef; }
+#tuner select { background: #111; color: #e8ecef; border: 1px solid rgba(232, 236, 239, 0.3); border-radius: 6px; padding: 4px; }
+#tuner .t-check { display: flex; align-items: center; gap: 6px; }
+#tuner .t-row { display: flex; gap: 6px; margin-top: 12px; }
+#tuner button { flex: 1; padding: 6px 0; border: 1px solid rgba(232, 236, 239, 0.3); border-radius: 6px; font-size: 12px; }
+#tuner button:hover { background: #e8ecef; color: #000; }
+#tuner.min label, #tuner.min [data-copy] { display: none; }
+#tuner.min { width: auto; }

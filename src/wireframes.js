@@ -377,29 +377,6 @@ function poly(pts, w = 1, z = 0, close = false) {
 const curve = (f, n, t0 = 0, t1 = 1) => Array.from({ length: n + 1 }, (_, i) => f(t0 + ((t1 - t0) * i) / n))
 const ellipse = (cx, cy, z, rx, ry, a0 = 0, a1 = Math.PI * 2) => () => { const a = lerp(a0, a1, R()); return [cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, z] }
 
-// 全罩安全帽（側面）：外殼、鏡片開口、下巴、通風孔、頸部襯墊
-function helmet(count) {
-  const parts = []
-  for (const z of [-0.25, 0.25]) {
-    const k = z > 0 ? 1.2 : 0.45
-    // 外殼：後下方 → 頭頂 → 前方鏡片上緣
-    parts.push(...poly(curve((t) => { const a = lerp(Math.PI * 1.08, -0.05, t); return [Math.cos(a) * 1.55, 0.15 + Math.sin(a) * 1.35] }, 40), k, z))
-    // 下巴護罩往前凸、再收回下緣
-    parts.push(...poly([[1.55, 0.08], [1.62, -0.45], [1.35, -1.05], [0.6, -1.25], [-0.4, -1.2], [-1.25, -0.95], [-1.45, -0.25]], k, z))
-  }
-  // 鏡片開口（只畫在外側）
-  parts.push(...poly(curve((t) => { const a = lerp(Math.PI * 0.95, Math.PI * 0.05, t); return [0.55 + Math.cos(a) * 0.95, -0.05 + Math.sin(a) * 0.55] }, 24), 1.6, 0.27))
-  parts.push(...poly([[1.5, -0.05], [1.35, -0.3], [-0.2, -0.35], [-0.4, -0.05]], 1.6, 0.27))
-  // 鏡片反光斜線
-  parts.push(...poly([[0.3, 0.35], [0.75, 0.1]], 1, 0.28), ...poly([[0.6, 0.42], [0.95, 0.22]], 0.8, 0.28))
-  // 鏡片轉軸、頭頂通風孔、下巴通風孔
-  parts.push([ring(-0.45, -0.15, 0.27, 0.12), 0.6])
-  for (let i = 0; i < 3; i++) parts.push(...poly([[-0.2 + i * 0.25, 1.32 - i * 0.04], [0.0 + i * 0.25, 1.38 - i * 0.05]], 1.4, 0.2))
-  for (let i = 0; i < 3; i++) parts.push(...poly([[1.25 - i * 0.05, -0.55 - i * 0.12], [1.42 - i * 0.04, -0.52 - i * 0.12]], 1.2, 0.27))
-  // 兩側殼面連接線
-  for (const [x, y] of [[-1.5, 0.3], [0, 1.5], [1.2, 1.0], [0.6, -1.25], [-1.25, -0.95]]) parts.push([seg([x, y, -0.25], [x, y, 0.25]), 0.15])
-  return build(parts, count, [0.05, -0.35, 0])
-}
 
 // 山路：地面上一條 S 彎延伸到遠方，路緣、中線虛線、外側護欄，後面是山稜線
 function mountainRoad(count) {
@@ -439,120 +416,129 @@ function luggage(count) {
   return build(parts, count, [0.12, -0.45, 0.05])
 }
 
-// 台北 101：基座、八節往外斜的竹節、頂部與尖塔
+
+
+
+
+
+
+
+
+
+
+
+// 把平面線條加上厚度：前後各一份，中間少量粒子連成側壁，轉動時看得出立體
+const extrude = (parts, depth, wall = 0.14) => parts.map(([f, w]) => [() => {
+  const p = f()
+  const r = R()
+  const dz = r < (1 - wall) / 2 ? depth / 2 : r < 1 - wall ? -depth / 2 : (R() - 0.5) * depth
+  return [p[0], p[1], p[2] + dz]
+}, w])
+
+
+// 台北 101：每一節都是四面的方形錐台，頂部、尖塔、底座
 function taipei101(count) {
   const parts = []
-  const add = (pts, w) => { for (const z of [-0.1, 0.1]) parts.push(...poly(pts.map(([x, y]) => [x, y, z]), z > 0 ? w : w * 0.4)) }
-  // 基座（往上收）
-  add([[-0.62, -2.1], [-0.48, -1.2], [0.48, -1.2], [0.62, -2.1]], 1.2)
-  let y = -1.2
-  for (let i = 0; i < 8; i++) {
-    const h = 0.38
-    add([[-0.36, y], [-0.46, y + h], [0.46, y + h], [0.36, y]], 1)
-    // 竹節上的窗格線
-    for (const x of [-0.18, 0, 0.18]) parts.push([seg([x * 0.95, y + 0.02, 0.1], [x * 1.15, y + h - 0.02, 0.1]), 0.12])
-    y += h
+  // 錐台：底邊半寬 b、頂邊半寬 t，四面都畫
+  const frustum = (y0, y1, b, t, w = 1) => {
+    const sq = (y, h) => poly([[-h, y, -h], [h, y, -h], [h, y, h], [-h, y, h]], w, 0, true)
+    parts.push(...sq(y0, b), ...sq(y1, t))
+    for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) parts.push(...poly([[sx * b, y0, sz * b], [sx * t, y1, sz * t]], w))
   }
-  // 頂部與尖塔
-  add([[-0.32, y], [-0.22, y + 0.3], [0.22, y + 0.3], [0.32, y]], 1)
-  add([[-0.12, y + 0.3], [-0.08, y + 0.6], [0.08, y + 0.6], [0.12, y + 0.3]], 1)
-  parts.push([seg([0, y + 0.6, 0], [0, y + 1.15, 0]), 0.9])
-  // 兩側的如意裝飾
-  parts.push([ring(-0.5, -1.0, 0.12, 0.09), 0.25], [ring(0.5, -1.0, 0.12, 0.09), 0.25])
-  // 地面
-  parts.push(...poly([[-1.5, -2.1], [1.5, -2.1]], 0.8, 0))
-  return build(parts, count, [0.05, -0.3, 0])
+  frustum(-2.1, -1.2, 0.7, 0.5, 1.1)
+  let y = -1.2
+  for (let i = 0; i < 8; i++) { frustum(y, y + 0.4, 0.36, 0.5); y += 0.4 }
+  frustum(y, y + 0.3, 0.3, 0.2)
+  frustum(y + 0.3, y + 0.6, 0.1, 0.07)
+  parts.push([seg([0, y + 0.6, 0], [0, y + 1.2, 0]), 0.9])
+  // 底部四面的如意
+  for (const [x, z] of [[-0.6, 0], [0.6, 0], [0, -0.6], [0, 0.6]]) parts.push([() => { const a = R() * Math.PI * 2; const r = 0.11; return x ? [x, -0.95 + Math.sin(a) * r, Math.cos(a) * r] : [Math.cos(a) * r, -0.95 + Math.sin(a) * r, z] }, 0.4])
+  return build(parts, count, [0.12, 0.6, 0])
 }
 
-// 樹莓派＋鏡頭模組（跌倒偵測用的那套）
-function raspberryPi(count) {
+// 晶片：有厚度的方形本體、四邊往下彎的針腳、中間的晶粒和缺角記號
+function chip(count) {
   const parts = []
-  const W = 3.0, H = 2.0
-  for (const z of [-0.05, 0.05]) parts.push(...scale(roundRect(0, 0, z, W, H, 0.12), z > 0 ? 1.2 : 0.4))
-  for (const [x, y] of [[-1.3, 0.8], [1.0, 0.8], [-1.3, -0.8], [1.0, -0.8]]) parts.push([ring(x, y, 0.06, 0.08), 0.3])
-  // 40 針排針（兩排）
-  for (let i = 0; i < 20; i++) for (const yy of [0.84, 0.72]) parts.push([ring(-1.05 + i * 0.11, yy, 0.12, 0.025), 0.035])
-  parts.push(...scale(rectEdges(0.0, 0.78, 0.1, 2.25, 0.25), 0.4))
-  // SoC、記憶體
-  parts.push(...scale(boxEdges(-0.45, 0.05, 0.12, 0.6, 0.6, 0.08), 0.6), [rectFill(-0.45, 0.05, 0.16, 0.5, 0.5), 0.15])
-  parts.push(...scale(boxEdges(0.3, 0.05, 0.1, 0.45, 0.35, 0.05), 0.35))
-  // 右側 USB、網路孔
-  parts.push(...scale(boxEdges(1.3, 0.55, 0.25, 0.55, 0.45, 0.4), 0.6), ...scale(boxEdges(1.3, 0.0, 0.25, 0.55, 0.45, 0.4), 0.6), ...scale(boxEdges(1.3, -0.6, 0.28, 0.6, 0.55, 0.45), 0.7))
-  // 鏡頭模組：小板子＋鏡頭圓圈，用排線接到板子
-  const cx = -1.0, cy = -1.75, cz = 0.4
-  parts.push(...scale(rectEdges(cx, cy, cz, 0.8, 0.8), 0.6))
-  for (const r of [0.22, 0.15, 0.07]) parts.push([ring(cx, cy, cz + 0.02, r), r * 3])
-  parts.push(...poly([[cx - 0.2, cy + 0.4, cz], [cx - 0.2, -0.75, 0.1]], 0.5), ...poly([[cx + 0.2, cy + 0.4, cz], [cx + 0.2, -0.75, 0.1]], 0.5))
-  return build(parts, count, [0.55, -0.25, 0.08])
+  const S = 2.0, T = 0.28
+  parts.push(...scale(boxEdges(0, 0, 0, S, S, T), 1.0))
+  parts.push(...scale(boxEdges(0, 0, T / 2 + 0.05, 1.0, 1.0, 0.1), 0.8))
+  parts.push([ring(-0.68, 0.68, T / 2 + 0.01, 0.1), 0.45])
+  const n = 7
+  for (let i = 0; i < n; i++) {
+    const t = -0.75 + (i / (n - 1)) * 1.5
+    for (const sgn of [-1, 1]) {
+      // 針腳：從側面伸出，再往下彎
+      parts.push(...poly([[t, sgn * S / 2, 0], [t, sgn * (S / 2 + 0.25), 0], [t, sgn * (S / 2 + 0.3), -0.35]], 1.5))
+      parts.push(...poly([[sgn * S / 2, t, 0], [sgn * (S / 2 + 0.25), t, 0], [sgn * (S / 2 + 0.3), t, -0.35]], 1.5))
+    }
+  }
+  return build(parts, count, [0.55, -0.4, 0])
 }
 
-// 遊戲手把
+// 場記板：有厚度的板身、斜開的拍板（斜條紋）、板上的欄位線
+function clapper(count) {
+  const parts = []
+  const W = 3.0, H = 1.9, top = 0.55
+  parts.push(...extrude(scale(rectEdges(0, top - H / 2, 0, W, H), 1.2), 0.25))
+  parts.push(...extrude(scale(rectEdges(0, top + 0.17, 0, W, 0.34), 1.0), 0.25))
+  for (let i = 0; i < 6; i++) { const x = -W / 2 + 0.25 + i * 0.5; parts.push(...poly([[x, top, 0.13], [x + 0.3, top + 0.34, 0.13]], 1.4)) }
+  // 斜開的拍板，以左上角為軸
+  const ang = 0.32
+  const rot = ([x, y]) => [-W / 2 + x * Math.cos(ang) - y * Math.sin(ang), top + 0.34 + x * Math.sin(ang) + y * Math.cos(ang)]
+  parts.push(...extrude(poly([[0, 0], [W, 0], [W, 0.34], [0, 0.34]].map(rot), 1.2, 0, true), 0.25))
+  for (let i = 0; i < 6; i++) { const x = 0.25 + i * 0.5; parts.push(...poly([[x, 0], [x + 0.3, 0.34]].map(rot), 1.4, 0.13)) }
+  parts.push([ring(-W / 2, top + 0.34, 0.14, 0.08), 0.4])
+  const y0 = top - 0.55
+  parts.push(...poly([[-W / 2, y0], [W / 2, y0]], 0.8, 0.13), ...poly([[-W / 2, y0 - 0.5], [W / 2, y0 - 0.5]], 0.8, 0.13), ...poly([[0, y0], [0, top - H]], 0.8, 0.13))
+  return build(parts, count, [0.15, -0.5, 0])
+}
+
+// 遊戲手把：有厚度的外殼、凸起的十字鍵、按鈕和搖桿
 function gamepad(count) {
   const parts = []
-  // 外框：上緣、兩側握把、下緣中間
-  const outline = [
-    ...curve((t) => [lerp(-1.1, 1.1, t), 0.75 + Math.sin(t * Math.PI) * 0.08], 16),
-    ...curve((t) => { const a = lerp(Math.PI / 2, -Math.PI * 0.6, t); return [1.1 + Math.cos(a) * 0.75, Math.sin(a) * 0.75] }, 20),
-    [1.35, -1.25], ...curve((t) => { const a = lerp(-0.2, -Math.PI + 0.2, t); return [1.0 + Math.cos(a) * 0.35, -1.25 + Math.sin(a) * 0.3] }, 10),
-    [0.45, -0.55], [-0.45, -0.55],
-    ...curve((t) => { const a = lerp(-0.2, -Math.PI + 0.2, t); return [-1.0 + Math.cos(a) * 0.35, -1.25 + Math.sin(a) * 0.3] }, 10),
-    [-1.35, -1.25],
-    ...curve((t) => { const a = lerp(-Math.PI * 0.4, -Math.PI * 1.5, t); return [-1.1 + Math.cos(a) * 0.75, Math.sin(a) * 0.75] }, 20),
+  const P = [
+    [-0.75, 0.75], [0.75, 0.75],
+    ...curve((t) => { const a = lerp(Math.PI / 2, -0.15, t); return [1.15 + Math.cos(a) * 0.8, -0.05 + Math.sin(a) * 0.8] }, 14),
+    [1.92, -0.4], [1.85, -1.0],
+    ...curve((t) => { const a = lerp(-0.1, -Math.PI + 0.2, t); return [1.5 + Math.cos(a) * 0.38, -1.1 + Math.sin(a) * 0.32] }, 10),
+    [0.75, -0.55], [-0.75, -0.55],
+    ...curve((t) => { const a = lerp(-0.2, -Math.PI + 0.1, t); return [-1.5 + Math.cos(a) * 0.38, -1.1 + Math.sin(a) * 0.32] }, 10),
+    [-1.85, -1.0], [-1.92, -0.4],
+    ...curve((t) => { const a = lerp(Math.PI + 0.15, Math.PI / 2, t); return [-1.15 + Math.cos(a) * 0.8, -0.05 + Math.sin(a) * 0.8] }, 14),
   ]
-  for (const z of [-0.12, 0.12]) parts.push(...poly(outline, z > 0 ? 1.2 : 0.4, z, true))
-  // 十字鍵
-  const dx = -1.15, dy = 0.1, a = 0.1, b = 0.3
-  parts.push(...poly([[dx - a, dy + b], [dx + a, dy + b], [dx + a, dy + a], [dx + b, dy + a], [dx + b, dy - a], [dx + a, dy - a], [dx + a, dy - b], [dx - a, dy - b], [dx - a, dy - a], [dx - b, dy - a], [dx - b, dy + a], [dx - a, dy + a]], 1.2, 0.13, true))
-  // 四顆按鈕
-  for (const [x, y] of [[1.15, 0.38], [1.15, -0.18], [0.87, 0.1], [1.43, 0.1]]) parts.push([ring(x, y, 0.13, 0.11), 0.5])
-  // 兩支搖桿
-  for (const x of [-0.45, 0.45]) { parts.push([ring(x, -0.25, 0.13, 0.24), 1.1], [ring(x, -0.25, 0.2, 0.15), 0.6]) }
-  // 中間的小按鍵
-  parts.push(...poly([[-0.3, 0.42], [-0.12, 0.42]], 1, 0.13), ...poly([[0.12, 0.42], [0.3, 0.42]], 1, 0.13))
-  return build(parts, count, [0.45, -0.3, 0])
+  parts.push(...extrude(poly(P, 1.3, 0, true), 0.5, 0.2))
+  const zt = 0.25
+  const dx = -1.2, dy = 0.0, a = 0.11, b = 0.34
+  parts.push(...extrude(poly([[dx - a, dy + b], [dx + a, dy + b], [dx + a, dy + a], [dx + b, dy + a], [dx + b, dy - a], [dx + a, dy - a], [dx + a, dy - b], [dx - a, dy - b], [dx - a, dy - a], [dx - b, dy - a], [dx - b, dy + a], [dx - a, dy + a]], 1.3, zt + 0.06, true), 0.12))
+  for (const [x, y] of [[1.2, 0.3], [1.2, -0.3], [0.9, 0], [1.5, 0]]) parts.push(...extrude([[ring(x, y, zt + 0.06, 0.12), 0.6]], 0.12))
+  // 搖桿：底座圈＋往上凸的桿頭
+  for (const x of [-0.5, 0.5]) parts.push([ring(x, -0.3, zt, 0.26), 0.8], [ring(x, -0.3, zt + 0.3, 0.18), 0.7], [() => { const a = R() * Math.PI * 2; return [x + Math.cos(a) * 0.08, -0.3 + Math.sin(a) * 0.08, zt + R() * 0.3] }, 0.3])
+  parts.push(...poly([[-0.3, 0.4], [-0.1, 0.4]], 1, zt), ...poly([[0.1, 0.4], [0.3, 0.4]], 1, zt))
+  return build(parts, count, [0.35, -0.35, 0])
 }
 
-// 記帳：一疊疊錢幣＋往上的長條圖與趨勢箭頭
+// 記帳：一枚有厚度、正面帶 $ 的大硬幣，旁邊一疊平放的硬幣
 function coins(count) {
   const parts = []
-  const stacks = [[-1.6, 3], [-1.0, 5], [-0.4, 7]]
-  for (const [x, n] of stacks) {
-    for (let i = 0; i < n; i++) {
-      const y = -1.3 + i * 0.14
-      parts.push([ellipse(x, y, 0, 0.28, 0.09), 0.5])
-      parts.push([() => { const a = R() * Math.PI; return [x + Math.cos(a) * 0.28, y - Math.sin(a) * 0.09 - R() * 0.1, 0] }, 0.25])
-    }
-    const top = -1.3 + (n - 1) * 0.14
-    parts.push([ellipse(x, top, 0, 0.16, 0.05), 0.2])
+  const cx = -0.55, cy = 0.15, r = 1.25, T = 0.3
+  parts.push(...extrude([[ring(cx, cy, 0, r), r * 7]], T, 0.25))
+  parts.push([ring(cx, cy, T / 2, r * 0.82), r * 3])
+  const s = 0.42
+  const S = [
+    ...curve((t) => { const a = lerp(0.2, Math.PI * 1.5, t); return [cx + Math.cos(a) * s, cy + s + Math.sin(a) * s] }, 20),
+    ...curve((t) => { const a = lerp(Math.PI * 0.5, -Math.PI * 0.8, t); return [cx + Math.cos(a) * s, cy - s + Math.sin(a) * s] }, 20),
+  ]
+  parts.push(...poly(S, 1.6, T / 2 + 0.02))
+  parts.push(...poly([[cx, cy + 2 * s + 0.2], [cx, cy - 2 * s - 0.2]], 1.6, T / 2 + 0.02))
+  // 一疊硬幣：水平的圓盤（xz 平面）
+  const sx = 1.6, rr = 0.5
+  for (let i = 0; i < 6; i++) {
+    const y = -1.15 + i * 0.2
+    parts.push([() => { const a = R() * Math.PI * 2; return [sx + Math.cos(a) * rr, y + (R() < 0.5 ? 0 : 0.16), Math.sin(a) * rr] }, 1.2])
   }
-  // 長條圖
-  const bars = [0.5, 0.9, 0.75, 1.3, 1.8]
-  bars.forEach((h, i) => parts.push(...scale(rectEdges(0.4 + i * 0.36, -1.35 + h / 2, -0.3, 0.24, h), 0.6)))
-  parts.push(...poly([[0.25, -1.35], [2.15, -1.35]], 1, -0.3))
-  // 趨勢線＋箭頭
-  const tr = [[0.35, -0.6], [0.8, -0.25], [1.15, -0.45], [1.6, 0.15], [2.0, 0.65]]
-  parts.push(...poly(tr.map(([x, y]) => [x, y, -0.2]), 1.3))
-  parts.push(...poly([[1.78, 0.62, -0.2], [2.0, 0.65, -0.2], [1.95, 0.42, -0.2]], 1.3))
-  return build(parts, count, [0.2, -0.35, 0])
+  // 最上面那枚的面
+  parts.push([() => { const a = R() * Math.PI * 2, q = Math.sqrt(R()) * rr * 0.6; return [sx + Math.cos(a) * q, -1.15 + 5 * 0.2 + 0.16, Math.sin(a) * q] }, 0.2])
+  return build(parts, count, [0.25, -0.45, 0])
 }
 
-// 剪輯：上面聲波、中間播放頭、下面字幕條和時間軸軌道
-function waveform(count) {
-  const parts = []
-  const n = 56
-  for (let i = 0; i < n; i++) {
-    const x = -2.2 + (i / (n - 1)) * 4.4
-    const h = (0.15 + Math.abs(Math.sin(i * 0.55) * Math.sin(i * 0.17 + 1)) * 0.75) * (0.7 + ((i * 7919) % 13) / 30)
-    parts.push(...poly([[x, 0.55 - h], [x, 0.55 + h]], 0.9))
-  }
-  // 播放頭
-  parts.push(...poly([[0.35, -1.5, 0.05], [0.35, 1.55, 0.05]], 1.2), ...poly([[0.25, 1.62, 0.05], [0.45, 1.62, 0.05], [0.35, 1.5, 0.05]], 1.2, 0, true))
-  // 字幕條
-  parts.push(...scale(roundRect(0, -0.55, 0.05, 2.6, 0.42, 0.12), 0.9))
-  parts.push(...poly([[-1.0, -0.55, 0.06], [0.75, -0.55, 0.06]], 1.3))
-  // 時間軸軌道
-  for (const [x0, x1, y] of [[-2.2, -0.6, -1.1], [-0.5, 1.2, -1.1], [1.3, 2.2, -1.1], [-2.2, 0.1, -1.45], [0.2, 2.2, -1.45]]) parts.push(...scale(rectEdges((x0 + x1) / 2, y, 0, x1 - x0, 0.24), 0.5))
-  return build(parts, count, [0.15, -0.35, 0])
-}
-
-export const WIREFRAMES = { helmet, road: mountainRoad, luggage, tower101: taipei101, raspi: raspberryPi, gamepad, coins, waveform, fuji, fujiPlane: (n) => fuji(n, { plane: true }), esp32, camera: cinemaCamera, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }
+export const WIREFRAMES = { road: mountainRoad, luggage, tower101: taipei101, chip, gamepad, coins, clapper, fuji, fujiPlane: (n) => fuji(n, { plane: true }), esp32, camera: cinemaCamera, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }

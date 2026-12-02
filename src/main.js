@@ -162,9 +162,12 @@ let mouseOn = 0
 // 首頁輪播：停在首頁時每隔幾秒換下一個形狀
 let heroIdx = 0
 let heroTimer = 0
+let heroPaused = false // 開發面板可暫停輪播
+// brightness＝粒子整體亮度基準（換頁時依縮放再調）；heroSpin＝首頁形狀左右擺動幅度（弧度）
+const look = { brightness: 1.05, heroSpin: 0.5 }
 function scheduleHero() {
   clearTimeout(heroTimer)
-  if (current !== 0) return
+  if (current !== 0 || heroPaused) return
   heroTimer = setTimeout(() => {
     if (current !== 0 || document.hidden) return scheduleHero()
     heroIdx = (heroIdx + 1) % hero.shapes.length
@@ -198,8 +201,8 @@ function goTo(index) {
   gsap.to(group.scale, { x: l.scale, y: l.scale, z: l.scale, duration: 2, ease: 'power3.inOut' })
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
   gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
-  gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
-  gsap.to({ v: spin }, { v: index === 0 ? 0.12 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
+  gsap.to(morph.uniforms.uOpacity, { value: look.brightness * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
+  gsap.to({ v: spin }, { v: index === 0 ? look.heroSpin : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
 
@@ -446,6 +449,19 @@ async function start() {
   }
   ready = true
   goTo(0)
+  // 調整面板預設關閉：開發模式網址加 ?tune 才出現
+  if (import.meta.env.DEV && params.has('tune')) {
+    const { createTuner } = await import('./tuner.js')
+    createTuner({
+      names,
+      shapes,
+      morph,
+      look,
+      currentName: () => (current === 0 ? hero.shapes[heroIdx] : sectionEls[current].dataset.shape),
+      pauseHero: (v) => { heroPaused = v; scheduleHero() },
+      setSpin: () => { if (current === 0) spin = look.heroSpin },
+    })
+  }
 }
 
 start()

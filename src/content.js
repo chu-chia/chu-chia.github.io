@@ -2,7 +2,7 @@
 
 export const hero = {
   // 首頁輪播的形狀
-  shapes: ['ninja', 'road', 'helmet', 'fujiPlane', 'tower101', 'luggage', 'esp32', 'raspi', 'camera', 'waveform', 'gamepad', 'coins'],
+  shapes: ['ninja', 'road', 'helmet', 'fujiPlane', 'tower101', 'luggage', 'esp32', 'chip', 'camera', 'clapper', 'gamepad', 'coins'],
   en: 'ALLEN CHU',
   sub: 'Developer · Maker · Rider',
 }
@@ -188,5 +188,5 @@ export const contact = {
     ['GITLAB', 'jerry.20070419', 'https://gitlab.com/jerry.20070419'],
     ['INSTAGRAM', 'chu_wei.0419', 'https://www.instagram.com/chu_wei.0419/'],
   ],
-  credits: '素材作者：<a href="https://sketchfab.com/3d-models/2021-kawasaki-ninja-h2r-6827ff101c974d84a2cae23536b27df7" target="_blank" rel="noopener">OUTPISTON</a>（Ninja H2R，<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）· <a href="https://poly.pizza/m/1yfyze7uGxS" target="_blank" rel="noopener">Paul Spooner</a>（Suzuki SV650，<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>）· <a href="https://commons.wikimedia.org/wiki/File:Misty_night_in_Finland.jpg" target="_blank" rel="noopener">Yrjö Jyske</a>（Misty night in Finland，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）· seier+seier（Bellahøj koblingsstation，<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>）· <a href="https://poly.pizza/m/j3zHqDAnzH" target="_blank" rel="noopener">iPoly3D</a>（Glasses，CC0）。模型轉為粒子呈現，背景照片經調色與模糊處理。',
+  credits: '素材作者：<a href="https://sketchfab.com/3d-models/2021-kawasaki-ninja-h2r-6827ff101c974d84a2cae23536b27df7" target="_blank" rel="noopener">OUTPISTON</a>（Ninja H2R，<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a>）· <a href="https://sketchfab.com/3d-models/elementza-bike-helmet-02cc6c3b10d14048b06a518bb6870c40" target="_blank" rel="noopener">BasedOptimal</a>（Elementza Bike Helmet，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）· <a href="https://commons.wikimedia.org/wiki/File:Misty_night_in_Finland.jpg" target="_blank" rel="noopener">Yrjö Jyske</a>（Misty night in Finland，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）· seier+seier（Bellahøj koblingsstation，<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>）· <a href="https://poly.pizza/m/j3zHqDAnzH" target="_blank" rel="noopener">iPoly3D</a>（Glasses，CC0）。模型轉為粒子呈現，背景照片經調色與模糊處理。',
 }
