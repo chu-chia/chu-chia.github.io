@@ -4,6 +4,7 @@ import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.j
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { WIREFRAMES } from './wireframes.js'
 import { skills } from './content.js'
+import { loadPointCloud } from './point-cloud.js'
 
 const SKILL_WORDS = skills.cloud
 
@@ -11,8 +12,7 @@ const SKILL_WORDS = skills.cloud
 export const SHAPES = {
   ar: { model: '/models/ar-glasses.glb', rot: [0.25, -0.5, 0], size: 1.05 },
   ride: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
-  // 首頁輪播的 Ninja（模型下載前先用 SV650 代替）
-  ninja: { model: '/models/bike-sv650.glb', rot: [0.06, 1.3, 0], size: 2.3 },
+  ninja: { points: '/models/ninja-h2r-points.bin' },
 }
 
 const rand = () => Math.random()
@@ -241,6 +241,8 @@ export async function loadShapes(names, count, onProgress) {
         result[name] = sampleWordCloud(SKILL_WORDS, count)
       } else if (name === 'ar') {
         result[name] = await sampleArWorkspace(loader, count)
+      } else if (name === 'ninja') {
+        result[name] = await loadPointCloud(SHAPES.ninja.points, count)
       } else if (WIREFRAMES[name]) {
         result[name] = WIREFRAMES[name](count)
       } else if (name === 'jarvis') {
