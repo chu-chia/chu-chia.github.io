@@ -5,7 +5,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 // 每個形狀的設定：model＝GLB 檔，rot＝擺正用的旋轉（弧度），size＝外接球半徑。
 export const SHAPES = {
-  ar: { model: '/models/ar-hololens.glb', rot: [0.15, -0.5, 0], size: 2.1 },
+  ar: { model: '/models/ar-glasses.glb', rot: [0.25, -0.5, 0], size: 1.05 },
+  hololens: { model: '/models/ar-hololens.glb', rot: [0.15, -0.5, 0], size: 2.1 },
   ride: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
   'ar-glasses': { model: '/models/ar-glasses.glb', rot: [0.2, -0.4, 0], size: 2.1 },
   'bike-moto': { model: '/models/bike-moto.glb', rot: [0.1, -0.9, 0], size: 2.3 },
@@ -21,6 +22,46 @@ export const SHAPES = {
 }
 
 const rand = () => Math.random()
+
+// AR 工作台：前方一副 AR 眼鏡，後面一圈弧形排列的浮空視窗（3×2），就是專案實際在做的事。
+async function sampleArWorkspace(loader, count) {
+  const nGlasses = Math.floor(count * 0.13)
+  const glasses = await sampleModel(loader, SHAPES.ar, nGlasses)
+  const out = new Float32Array(count * 3)
+  for (let i = 0; i < nGlasses; i++) {
+    out[i * 3] = glasses[i * 3]
+    out[i * 3 + 1] = glasses[i * 3 + 1] - 1.05
+    out[i * 3 + 2] = glasses[i * 3 + 2] + 1.3
+  }
+  const R = 3.1
+  const cols = [-0.62, 0, 0.62] // 弧度
+  const rows = [0.62, -0.2]
+  const w = 0.56 // 每個視窗的角寬
+  const h = 0.72
+  for (let i = nGlasses; i < count; i++) {
+    const c = cols[Math.floor(rand() * 3)]
+    const r = rows[Math.floor(rand() * 2)]
+    let u = rand() - 0.5
+    let v = rand() - 0.5
+    const k = rand()
+    if (k < 0.55) {
+      // 外框
+      if (rand() < 0.5) u = rand() < 0.5 ? -0.5 : 0.5
+      else v = rand() < 0.5 ? -0.5 : 0.5
+    } else if (k < 0.68) {
+      v = 0.38 // 標題列
+    } else if (k < 0.8) {
+      // 視窗內幾條「文字」短線
+      v = Math.floor(rand() * 5) * -0.13 + 0.2
+      u = (rand() - 0.5) * (0.4 + (Math.abs(v * 7) % 1) * 0.5) - 0.1
+    }
+    const a = c + u * w
+    out[i * 3] = Math.sin(a) * R
+    out[i * 3 + 1] = r + v * h
+    out[i * 3 + 2] = 1.3 - Math.cos(a) * R + (rand() - 0.5) * 0.02
+  }
+  return out
+}
 
 // 從 GLB 模型表面平均取 count 個點，回傳 Float32Array(count*3)。
 async function sampleModel(loader, cfg, count) {
@@ -146,6 +187,8 @@ export async function loadShapes(names, count, onProgress) {
       if (name === 'name') {
         await document.fonts.load('300 420px "Noto Sans TC"', '朱嘉瑋')
         result[name] = sampleText('朱嘉瑋', count)
+      } else if (name === 'ar') {
+        result[name] = await sampleArWorkspace(loader, count)
       } else if (name === 'jarvis') {
         result[name] = sampleDataBall(count)
       } else {

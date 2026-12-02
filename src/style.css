@@ -21,7 +21,7 @@ body {
   overflow-x: hidden;
 }
 
-body.is-loading { overflow: hidden; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 
 @media (pointer: fine) {
   body, a, button { cursor: none; }
@@ -90,28 +90,36 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 #sound b { font-weight: 400; color: var(--white); }
 #sound:hover { color: var(--white); border-color: rgba(232, 236, 239, 0.4); }
 
-/* ---------- sections ---------- */
-#sections { position: relative; z-index: 10; }
+/* ---------- sections：一次一頁，疊在一起只顯示目前那頁 ---------- */
+#sections { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
 
 .section {
-  min-height: 100vh;
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: center;
-  padding: 120px var(--pad);
+  padding: 110px var(--pad) 80px;
   pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s 0.9s;
 }
+.section.active { visibility: visible; transition: none; }
 
 .section-inner {
   width: min(440px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  scrollbar-width: none;
   pointer-events: auto;
   opacity: 0;
   transform: translateY(24px);
-  transition: opacity 0.9s ease, transform 0.9s ease;
+  transition: opacity 0.7s ease, transform 0.9s ease;
 }
-.section.active .section-inner { opacity: 1; transform: none; }
+.section-inner::-webkit-scrollbar { display: none; }
+.section.active .section-inner { opacity: 1; transform: none; transition-delay: 0.35s; }
 
 /* hero */
-.section.hero { justify-content: center; align-items: flex-start; padding-top: calc(50vh + 120px); }
+.section.hero { justify-content: center; align-items: flex-start; padding-top: calc(50vh + 110px); }
 .section.hero .section-inner { text-align: center; width: auto; }
 .hero-en { font-size: clamp(14px, 1.6vw, 18px); color: var(--dim); letter-spacing: 0.5em; margin-bottom: 18px; }
 .hero-sub { font-size: 13px; color: var(--dim); font-weight: 300; letter-spacing: 0.1em; }
@@ -203,9 +211,8 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
 
 /* ---------- mobile ---------- */
 @media (max-width: 760px) {
-  .section { align-items: flex-end; padding: 0 var(--pad) 90px; }
+  .section { align-items: flex-end; padding: 42vh var(--pad) 70px; }
   .section-inner { width: 100%; }
-  .section.open { padding-top: 40vh; }
   .p-title { font-size: 38px; }
   .p-line { font-size: 15px; margin-top: 18px; }
   .p-shots { grid-template-columns: 1fr; }

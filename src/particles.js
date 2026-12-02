@@ -37,6 +37,7 @@ uniform float uSize;
 uniform float uPixelRatio;
 uniform float uScatter;
 uniform vec3 uMouse;
+uniform vec4 uTrail[TRAIL];
 uniform float uMouseActive;
 uniform vec3 uBurstOrigin;
 uniform float uBurst;
@@ -55,13 +56,24 @@ void main(){
   p+=n*mid*uScatter*(.6+aRand.y*1.4);
   p+=noise3(p*1.6+uTime*.25)*.018;
 
-  vec4 world=modelMatrix*vec4(p,1.);
+  // 滑鼠：目前位置推開，走過的軌跡留下亂流，越快越散
+  vec2 dm=p.xy-uMouse.xy;
+  float fm=smoothstep(1.3,0.,length(dm))*uMouseActive;
+  p.xy+=normalize(dm+1e-5)*fm*(.5+aRand.z*.9);
+  p.z+=fm*(aRand.w-.4)*1.2;
+  float turb=0.;
+  for(int i=0;i<TRAIL;i++){
+    vec4 tr=uTrail[i];
+    vec2 d=p.xy-tr.xy;
+    float f=smoothstep(1.5,0.,length(d))*tr.w;
+    p.xy+=normalize(d+1e-5)*f*(.4+aRand.z*1.6);
+    turb+=f;
+  }
+  turb=min(turb,2.2);
+  p+=noise3(p*1.4+vec3(uTime*.8,0.,float(TRAIL)))*turb*(.5+aRand.y*1.3);
+  p.z+=turb*(aRand.w-.45)*1.6;
 
-  vec2 d=world.xy-uMouse.xy;
-  float dist=length(d);
-  float f=smoothstep(1.1,0.,dist)*uMouseActive;
-  world.xy+=normalize(d+1e-5)*f*.55*(.4+aRand.z);
-  world.z+=f*.35*aRand.w;
+  vec4 world=modelMatrix*vec4(p,1.);
 
   vec3 bd=normalize(world.xyz-uBurstOrigin+(aRand.xyz-.5)*.8);
   bd.z*=.35;
@@ -72,7 +84,7 @@ void main(){
   gl_Position=projectionMatrix*mv;
   gl_PointSize=uSize*(.35+aRand.w*.9)*uPixelRatio/-mv.z;
   vAlpha=(.25+.75*aRand.z)*smoothstep(16.,5.,-mv.z);
-  vAlpha*=1.+mid*.6;
+  vAlpha*=1.+mid*.6+turb*.3;
 }
 `
 
@@ -113,14 +125,16 @@ export class ParticleMorph {
       uScatter: { value: 1.6 },
       uMouse: { value: new THREE.Vector3(99, 99, 0) },
       uMouseActive: { value: 0 },
+      uTrail: { value: Array.from({ length: 14 }, () => new THREE.Vector4(99, 99, 0, 0)) },
       uBurstOrigin: { value: new THREE.Vector3() },
       uBurst: { value: 0 },
       uColor: { value: new THREE.Color('#e8ecef') },
-      uOpacity: { value: 1 },
+      uOpacity: { value: 0.85 },
     }
     const mat = new THREE.ShaderMaterial({
       vertexShader,
       fragmentShader,
+      defines: { TRAIL: 14 },
       uniforms: this.uniforms,
       transparent: true,
       depthWrite: false,

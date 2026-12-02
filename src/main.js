@@ -71,7 +71,7 @@ const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 60)
 camera.position.set(0, 0, 9)
 
-const bg = createBackground(`/bg/${params.get('bg') || 'concrete'}.jpg`)
+const bg = createBackground(`/bg/${params.get('bg') || 'mist'}.jpg`)
 scene.add(bg.mesh)
 const dust = createDust(isMobile ? 220 : 520)
 scene.add(dust.points)
@@ -103,12 +103,18 @@ function layoutFor(index) {
 const sound = new Sound()
 let shapes = {}
 let current = -1
+let ready = false
 let spin = 0 // 形狀轉動幅度：名字幾乎不轉，模型慢慢擺
 const mouse = new THREE.Vector2()
 const mouseSmooth = new THREE.Vector2()
 const mouseWorld = new THREE.Vector3()
 const raycaster = new THREE.Raycaster()
 const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+// 滑鼠軌跡：最近 TRAIL 個位置，越快越強、慢慢衰減，粒子沿著軌跡被打散
+const trail = morph.uniforms.uTrail.value
+const lastWorld = new THREE.Vector3(99, 99, 0)
+let trailHead = 0
+let mouseOn = 0
 
 function goTo(index) {
   if (index === current || !shapes) return
@@ -126,31 +132,72 @@ function goTo(index) {
   gsap.to(group.scale, { x: l.scale, y: l.scale, z: l.scale, duration: 2, ease: 'power3.inOut' })
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
   gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
-  gsap.to(morph.uniforms.uOpacity, { value: Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
+  gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
   gsap.to({ v: spin }, { v: index === 0 ? 0.08 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
 
-function activeIndex() {
-  const mid = innerHeight / 2
-  let best = 0
-  let bestD = Infinity
-  sectionEls.forEach((s, i) => {
-    const r = s.getBoundingClientRect()
-    const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid))
-    if (d < bestD) { bestD = d; best = i }
-  })
-  return best
+/* ---------- 換頁：一次一頁 ---------- */
+let lockUntil = 0
+let wheelAcc = 0
+let lastInner = 0
+
+function step(dir) {
+  const next = Math.min(Math.max(current + dir, 0), sectionEls.length - 1)
+  if (next === current) return
+  lockUntil = performance.now() + 1100
+  wheelAcc = 0
+  goTo(next)
 }
 
-/* ---------- 事件 ---------- */
-addEventListener('scroll', () => { if (Object.keys(shapes).length) goTo(activeIndex()) }, { passive: true })
+// 展開卡片裡的內容如果還能往該方向捲，就讓它自己捲，不換頁
+function canScrollInside(target, dy) {
+  const box = target.closest?.('.section-inner')
+  if (!box || box.scrollHeight <= box.clientHeight + 1) return false
+  return dy > 0 ? box.scrollTop + box.clientHeight < box.scrollHeight - 1 : box.scrollTop > 0
+}
 
+addEventListener('wheel', (e) => {
+  if (!ready) return
+  const now = performance.now()
+  if (canScrollInside(e.target, e.deltaY)) { lastInner = now; return }
+  e.preventDefault()
+  // 卡片剛捲到底：這一串慣性不換頁，要重新滑一次
+  if (now - lastInner < 450) { lastInner = now; return }
+  // 觸控板慣性會連續送事件：鎖定期間的事件只延長鎖定，不換頁
+  if (now < lockUntil) { lockUntil = Math.max(lockUntil, now + 180); return }
+  wheelAcc += e.deltaY
+  if (Math.abs(wheelAcc) > 30) step(Math.sign(wheelAcc))
+}, { passive: false })
+
+let touchY = null
+addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY }, { passive: true })
+addEventListener('touchmove', (e) => {
+  if (!canScrollInside(e.target, touchY - e.touches[0].clientY)) e.preventDefault()
+}, { passive: false })
+addEventListener('touchend', (e) => {
+  if (touchY === null || !ready) return
+  const dy = touchY - e.changedTouches[0].clientY
+  touchY = null
+  if (Math.abs(dy) > 50 && !canScrollInside(e.target, dy) && performance.now() >= lockUntil) step(Math.sign(dy))
+})
+
+addEventListener('keydown', (e) => {
+  if (!ready) return
+  if (['ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); step(1) }
+  if (['ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); step(-1) }
+  if (e.key === 'Home') goTo(0)
+  if (e.key === 'End') goTo(sectionEls.length - 1)
+})
+
+document.querySelector('.brand').addEventListener('click', (e) => { e.preventDefault(); if (ready) goTo(0) })
+
+/* ---------- 事件 ---------- */
 addEventListener('pointermove', (e) => {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
-  morph.uniforms.uMouseActive.value = e.pointerType === 'mouse' ? 1 : 0.6
+  mouseOn = 1
 })
-document.addEventListener('pointerleave', () => { morph.uniforms.uMouseActive.value = 0 })
+document.addEventListener('pointerleave', () => { mouseOn = 0 })
 
 addEventListener('pointerdown', (e) => {
   if (e.target.closest('a, button, .p-card-body, img')) return
@@ -211,7 +258,17 @@ function frame() {
 
   raycaster.setFromCamera(mouse, camera)
   raycaster.ray.intersectPlane(plane, mouseWorld)
-  if (mouseWorld) morph.uniforms.uMouse.value.copy(mouseWorld)
+  // 換算成粒子群組自己的座標（群組有位移和縮放）
+  const local = group.worldToLocal(mouseWorld.clone())
+  const speed = local.distanceTo(lastWorld) / Math.max(dt, 1e-3)
+  for (const v of trail) v.w *= Math.pow(0.12, dt)
+  if (mouseOn && local.distanceTo(lastWorld) > 0.04) {
+    trail[trailHead].set(local.x, local.y, local.z, Math.min(1, 0.35 + speed * 0.06))
+    trailHead = (trailHead + 1) % trail.length
+    lastWorld.copy(local)
+  }
+  morph.uniforms.uMouse.value.copy(local)
+  morph.uniforms.uMouseActive.value += (mouseOn - morph.uniforms.uMouseActive.value) * Math.min(1, dt * 6)
 
   group.rotation.y = Math.sin(t * 0.25) * spin
   group.rotation.x = Math.sin(t * 0.17) * spin * 0.15
@@ -246,7 +303,8 @@ async function start() {
     spin = 0.55
     return
   }
-  goTo(activeIndex())
+  ready = true
+  goTo(0)
 }
 
 start()
