@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite --port 5190 --strictPort",
     "build": "vite build",
-    "preview": "vite preview --port 5190",
-    "deploy": "sh deploy.sh"
+    "preview": "vite preview --port 5190"
   },
   "dependencies": {
     "gsap": "^3.15.1",
