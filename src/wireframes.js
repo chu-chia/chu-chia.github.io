@@ -248,7 +248,7 @@ function ticket(count) {
 }
 
 // 關於我：富士山（山稜線＋山頂積雪）、前方鳥居、後面一顆太陽
-function fuji(count) {
+function fuji(count, { plane = false } = {}) {
   const parts = []
   const ridge = [[-2.3, -1.2], [-1.3, -0.55], [-0.55, 0.55], [-0.28, 0.92], [0.28, 0.92], [0.55, 0.55], [1.3, -0.55], [2.3, -1.2]]
   for (let i = 0; i < ridge.length - 1; i++) {
@@ -268,7 +268,98 @@ function fuji(count) {
   parts.push([seg(T(-0.7, -0.18), T(0.7, -0.18)), 0.8], [seg(T(0, -0.18), T(0, 0.12)), 0.2])
   // 地面水平線
   parts.push([seg([-2.4, -1.25, 0], [2.4, -1.25, 0]), 1.6])
+  if (plane) parts.push(...scale(airplane(-1.05, 1.55, -0.2, 1.15), 0.75))
   return build(parts, count, [0.08, -0.2, 0])
 }
 
-export const WIREFRAMES = { fuji, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }
+// 側面的客機：機身、駕駛艙、窗戶點、後掠機翼、尾翼，後面拖一條虛線航跡
+function airplane(cx, cy, z, k) {
+  const P = (x, y) => [cx + x * k, cy + y * k, z]
+  const parts = []
+  const L = 1.6, R0 = 0.16
+  // 機身上下緣＋機頭圓弧＋機尾收窄
+  parts.push([seg(P(-L / 2, R0), P(L / 2 - 0.2, R0)), 1.3], [seg(P(-L / 2 + 0.15, -R0), P(L / 2 - 0.2, -R0)), 1.2])
+  parts.push([() => { const a = -Math.PI / 2 + R() * Math.PI; return P(L / 2 - 0.2 + Math.cos(a) * 0.22, Math.sin(a) * R0) }, 0.45])
+  parts.push([seg(P(-L / 2, R0), P(-L / 2 - 0.12, 0.05)), 0.15], [seg(P(-L / 2 + 0.15, -R0), P(-L / 2 - 0.12, 0.05)), 0.3])
+  // 駕駛艙窗
+  parts.push([seg(P(L / 2 - 0.12, 0.07), P(L / 2 - 0.0, 0.02)), 0.08])
+  // 窗戶
+  for (let i = 0; i < 9; i++) parts.push([ring(cx + (-0.45 + i * 0.1) * k, cy + 0.05 * k, z, 0.012 * k), 0.012])
+  // 主翼（往後掠，朝鏡頭外斜）
+  parts.push([seg(P(0.15, -0.05), P(-0.25, -0.62)), 0.6], [seg(P(-0.25, -0.62), P(-0.38, -0.62)), 0.1], [seg(P(-0.38, -0.62), P(-0.12, -0.05)), 0.55])
+  // 引擎
+  parts.push([() => { const a = R() * Math.PI * 2; return P(-0.02 + Math.cos(a) * 0.12, -0.3 + Math.sin(a) * 0.05) }, 0.12])
+  // 垂直尾翼與水平尾翼
+  parts.push([seg(P(-L / 2 + 0.05, R0), P(-L / 2 - 0.1, 0.55)), 0.4], [seg(P(-L / 2 - 0.1, 0.55), P(-L / 2 - 0.25, 0.55)), 0.12], [seg(P(-L / 2 - 0.25, 0.55), P(-L / 2 - 0.12, 0.05)), 0.4])
+  parts.push([seg(P(-L / 2 + 0.05, -0.02), P(-L / 2 - 0.2, -0.2)), 0.2], [seg(P(-L / 2 - 0.2, -0.2), P(-L / 2 - 0.08, 0.02)), 0.18])
+  // 航跡虛線
+  parts.push([() => { const t = Math.floor(R() * 10) / 10 + R() * 0.05; return P(-L / 2 - 0.3 - t * 1.6, 0.05 - t * 0.35) }, 0.7])
+  return parts
+}
+
+// ESP32 開發板：PCB 外框（有厚度）、金屬屏蔽模組＋蛇形天線、兩排排針、USB-C、兩顆按鈕、LED
+function esp32(count) {
+  const parts = []
+  const W = 1.55, H = 3.5
+  for (const z of [-0.06, 0.06]) parts.push(...scale(roundRect(0, 0, z, W, H, 0.1), z > 0 ? 1.3 : 0.5))
+  for (const [x, y] of [[-W / 2, -H / 2], [W / 2, -H / 2], [-W / 2, H / 2], [W / 2, H / 2]]) parts.push([seg([x * 0.94, y * 0.97, -0.06], [x * 0.94, y * 0.97, 0.06]), 0.05])
+  // 模組：屏蔽罩＋天線
+  const my = 0.95, mz = 0.12
+  parts.push(...scale(boxEdges(0, my - 0.12, 0.09, 1.0, 1.1, 0.06), 1))
+  parts.push([rectFill(0, my - 0.12, mz, 0.9, 1.0), 0.12])
+  parts.push(...scale(rectEdges(0, my + 0.68, 0.08, 1.0, 0.42), 0.7))
+  const zig = []
+  for (let i = 0; i <= 8; i++) zig.push([-0.4 + i * 0.1, my + (i % 2 ? 0.82 : 0.55)])
+  for (let i = 0; i < zig.length - 1; i++) parts.push([seg([...zig[i], 0.08], [...zig[i + 1], 0.08]), 0.22])
+  // 模組上的刻字
+  parts.push([seg([-0.3, my - 0.05, mz + 0.01], [0.3, my - 0.05, mz + 0.01]), 0.25], [seg([-0.2, my - 0.25, mz + 0.01], [0.2, my - 0.25, mz + 0.01]), 0.15])
+  // 兩排排針（方形底座＋圓孔）
+  for (const x of [-W / 2 + 0.14, W / 2 - 0.14]) {
+    for (let i = 0; i < 19; i++) {
+      const y = 1.35 - i * 0.165
+      parts.push(...scale(rectEdges(x, y, 0.07, 0.11, 0.11), 0.12))
+      parts.push([ring(x, y, 0.075, 0.03), 0.06])
+    }
+  }
+  // USB-C
+  parts.push(...scale(roundRect(0, -H / 2 + 0.12, 0.1, 0.5, 0.2, 0.08), 0.8))
+  parts.push(...scale(boxEdges(0, -H / 2 + 0.12, 0.05, 0.5, 0.22, 0.12), 0.5))
+  // 按鈕、LED、旁邊的小晶片
+  for (const x of [-0.42, 0.42]) { parts.push(...scale(rectEdges(x, -H / 2 + 0.42, 0.08, 0.22, 0.16), 0.3)); parts.push([ring(x, -H / 2 + 0.42, 0.09, 0.045), 0.12]) }
+  parts.push([ring(0.2, -0.65, 0.08, 0.04), 0.1])
+  parts.push(...scale(boxEdges(-0.15, -0.75, 0.09, 0.36, 0.36, 0.05), 0.35))
+  parts.push(...scale(boxEdges(0.25, -1.05, 0.09, 0.22, 0.14, 0.04), 0.2))
+  const out = build(parts, count, [0.45, 0.2, -1.5])
+  for (let i = 0; i < out.length; i++) out[i] *= 1.6
+  return out
+}
+
+// 攝影機（剪片的代表）：機身、鏡頭一圈圈往前凸、上方兩個膠卷盤、提把、觀景窗、側邊螢幕
+function cinemaCamera(count) {
+  const parts = []
+  // 機身
+  parts.push(...scale(boxEdges(-0.2, -0.3, 0, 2.2, 1.4, 1.0), 1.1))
+  parts.push([rectFill(-0.2, -0.3, 0.5, 2.2, 1.4), 0.4])
+  // 鏡頭：往 +x 方向凸出的同心圓（yz 平面）
+  const lens = [[0.95, 0.42], [1.2, 0.46], [1.45, 0.5], [1.75, 0.56], [1.95, 0.56]]
+  for (const [x, r] of lens) parts.push([() => { const a = R() * Math.PI * 2; return [x, -0.3 + Math.cos(a) * r, Math.sin(a) * r] }, r * 3])
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; parts.push([seg([0.95, -0.3 + Math.cos(a) * 0.42, Math.sin(a) * 0.42], [1.95, -0.3 + Math.cos(a) * 0.56, Math.sin(a) * 0.56]), 0.18]) }
+  parts.push([() => { const a = R() * Math.PI * 2, r = Math.sqrt(R()) * 0.36; return [1.97, -0.3 + Math.cos(a) * r, Math.sin(a) * r] }, 0.5])
+  // 膠卷盤：兩個大圓＋輪輻＋中心
+  for (const [x, rr] of [[-0.85, 0.62], [0.35, 0.55]]) {
+    const y = 0.4 + rr
+    parts.push([ring(x, y, 0, rr), rr * 4.5], [ring(x, y, 0, rr * 0.92), rr * 2])
+    parts.push([ring(x, y, 0, 0.1), 0.3])
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 0.5; parts.push([seg([x + Math.cos(a) * 0.12, y + Math.sin(a) * 0.12, 0], [x + Math.cos(a) * rr * 0.85, y + Math.sin(a) * rr * 0.85, 0]), 0.35]) }
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2 + 1.55; parts.push([ring(x + Math.cos(a) * rr * 0.5, y + Math.sin(a) * rr * 0.5, 0, rr * 0.22), 0.25]) }
+  }
+  // 觀景窗（往後）＋側邊螢幕
+  parts.push(...scale(boxEdges(-1.55, -0.05, 0, 0.5, 0.34, 0.34), 0.5))
+  parts.push(...scale(rectEdges(-0.55, -0.35, 0.52, 0.8, 0.55), 0.6))
+  parts.push([seg([-0.8, -0.25, 0.53], [-0.35, -0.25, 0.53]), 0.15], [seg([-0.8, -0.42, 0.53], [-0.45, -0.42, 0.53]), 0.12])
+  // 錄影紅點（REC）
+  parts.push([ring(0.55, 0.1, 0.51, 0.07), 0.2])
+  return build(parts, count, [0.18, -0.6, 0.02])
+}
+
+export const WIREFRAMES = { fuji, fujiPlane: (n) => fuji(n, { plane: true }), esp32, camera: cinemaCamera, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }

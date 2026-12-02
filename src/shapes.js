@@ -11,6 +11,8 @@ const SKILL_WORDS = skills.cloud
 export const SHAPES = {
   ar: { model: '/models/ar-glasses.glb', rot: [0.25, -0.5, 0], size: 1.05 },
   ride: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
+  // 首頁輪播的 Ninja（模型下載前先用 SV650 代替）
+  ninja: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
 }
 
 const rand = () => Math.random()

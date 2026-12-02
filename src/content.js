@@ -1,7 +1,8 @@
 // 網頁所有文字內容。shape 對應 shapes.js 裡的形狀設定。
 
 export const hero = {
-  shape: 'name',
+  // 首頁輪播的形狀：Ninja 400、富士山＋飛機、ESP32、攝影機
+  shapes: ['ninja', 'fujiPlane', 'esp32', 'camera'],
   en: 'ALLEN CHU',
   sub: 'Developer · Maker · Rider',
 }

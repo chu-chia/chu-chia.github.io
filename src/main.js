@@ -22,7 +22,7 @@ const pad = (n) => String(n).padStart(2, '0')
 
 function heroHTML() {
   return `
-  <section class="section hero" id="top" data-shape="${hero.shape}">
+  <section class="section hero" id="top" data-shape="${hero.shapes[0]}">
     <div class="section-inner">
       <p class="hero-en mono">${hero.en}</p>
       <p class="hero-sub">${hero.sub}</p>
@@ -141,6 +141,8 @@ composer.addPass(new OutputPass())
 function layoutFor(index) {
   const isHero = index === 0 || sectionEls[index].dataset.layout === 'center'
   const visibleW = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect
+  // 首頁輪播的形狀：放在 ALLEN CHU 文字上方
+  if (index === 0) return isMobile ? { x: 0.15, y: 1.35, scale: (visibleW * 0.56) / 4.8 } : { x: 0, y: 0.8, scale: 0.7 }
   if (isMobile) {
     const scale = isHero ? (visibleW * 0.86) / 6.4 : (visibleW * 0.82) / 4.8
     return { x: 0, y: isHero ? 0.6 : 1.55, scale }
@@ -167,11 +169,26 @@ const lastLocal = new THREE.Vector3()
 const mouseVel = new THREE.Vector3()
 let mouseOn = 0
 
+// 首頁輪播：停在首頁時每隔幾秒換下一個形狀
+let heroIdx = 0
+let heroTimer = 0
+function scheduleHero() {
+  clearTimeout(heroTimer)
+  if (current !== 0) return
+  heroTimer = setTimeout(() => {
+    if (current !== 0 || document.hidden) return scheduleHero()
+    heroIdx = (heroIdx + 1) % hero.shapes.length
+    morph.setTarget(shapes[hero.shapes[heroIdx]])
+    scheduleHero()
+  }, 4200)
+}
+
 function goTo(index) {
   if (index === current || !shapes) return
   current = index
   const el = sectionEls[index]
-  const shape = shapes[el.dataset.shape]
+  const shape = shapes[index === 0 ? hero.shapes[heroIdx] : el.dataset.shape]
+  scheduleHero()
   // 離開的頁面把展開的細項收起來，下次回來是關著的
   for (const sec of sectionEls) {
     if (sec === el || !sec.classList.contains('open')) continue
@@ -191,7 +208,7 @@ function goTo(index) {
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
   gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
   gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
-  gsap.to({ v: spin }, { v: index === 0 ? 0.08 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
+  gsap.to({ v: spin }, { v: index === 0 ? 0.28 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
 
@@ -420,7 +437,7 @@ function frame() {
 async function start() {
   document.body.classList.add('is-loading')
   const $pct = document.getElementById('loader-pct')
-  const names = previewShape ? [previewShape] : [...new Set(sectionEls.map((s) => s.dataset.shape))]
+  const names = previewShape ? [previewShape] : [...new Set([...hero.shapes, ...sectionEls.map((s) => s.dataset.shape)])]
   const shown = { v: 0 }
   shapes = await loadShapes(names, COUNT, (p) => {
     gsap.to(shown, { v: p * 100, duration: 0.4, onUpdate: () => { $pct.textContent = Math.round(shown.v) } })
