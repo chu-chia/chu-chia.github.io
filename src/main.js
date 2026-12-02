@@ -9,6 +9,7 @@ import { loadShapes } from './shapes.js'
 import { createBackground, createDust } from './background.js'
 import { Sound } from './audio.js'
 import { hero, projects, about, skills, contact } from './content.js'
+import { resetSectionScroll } from './section-scroll.js'
 
 const params = new URLSearchParams(location.search)
 const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
@@ -197,6 +198,7 @@ function goTo(index) {
     if (btn) btn.textContent = 'MORE ＋'
     setTimeout(() => { if (!sec.classList.contains('active')) sec.querySelector('.section-inner').scrollTop = 0 }, 900)
   }
+  resetSectionScroll(el)
   sectionEls.forEach((s, i) => s.classList.toggle('active', i === index))
   document.body.classList.toggle('reading', sectionEls[index].classList.contains('open'))
   document.getElementById('counter').textContent = `${pad(index)} / ${pad(sectionEls.length - 1)}`
