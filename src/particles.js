@@ -123,7 +123,6 @@ uniform float uPixelRatio;
 attribute vec2 aRef;
 attribute vec4 aRand;
 varying float vAlpha;
-varying float vMask;
 void main(){
   vec3 p=texture2D(tPos,aRef).xyz;
   float spd=length(texture2D(tVel,aRef).xyz);
@@ -132,35 +131,20 @@ void main(){
   gl_PointSize=uSize*(.35+aRand.w*.9)*uPixelRatio/-mv.z;
   // 飛起來的粒子稍微亮一點，看得出軌跡
   vAlpha=(.25+.75*aRand.z)*smoothstep(16.,5.,-mv.z)*(1.+min(spd*.12,.8));
-  vMask=aRand.x;
 }
 `
 
 const renderFragment = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
-uniform float uDensity;
 varying float vAlpha;
-varying float vMask;
 void main(){
   float d=length(gl_PointCoord-.5);
   float a=smoothstep(.5,0.,d);
   a*=a;
-  a*=1.-smoothstep(uDensity-.025,uDensity,vMask);
   gl_FragColor=vec4(uColor,a*vAlpha*uOpacity);
 }
 `
-
-export function createParticleMaterial(uniforms) {
-  return new THREE.ShaderMaterial({
-    vertexShader: renderVertex,
-    fragmentShader: renderFragment,
-    uniforms,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.NormalBlending,
-  })
-}
 
 function dataTexture(size, data) {
   const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.FloatType)
@@ -252,11 +236,17 @@ export class ParticleMorph {
       uPixelRatio: { value: Math.min(devicePixelRatio, 2) },
       uColor: { value: new THREE.Color('#e8ecef') },
       uOpacity: { value: 0.85 },
-      uDensity: { value: 1 },
     }
     this.points = new THREE.Points(
       geo,
-      createParticleMaterial(this.uniforms),
+      new THREE.ShaderMaterial({
+        vertexShader: renderVertex,
+        fragmentShader: renderFragment,
+        uniforms: this.uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     )
   }
 

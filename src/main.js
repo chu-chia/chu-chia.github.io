@@ -9,7 +9,6 @@ import { loadShapes } from './shapes.js'
 import { createBackground, createDust } from './background.js'
 import { Sound } from './audio.js'
 import { hero, projects, about, skills, contact } from './content.js'
-import { heroShapeLabel, heroVisualProfile } from './hero-visual.js'
 
 const params = new URLSearchParams(location.search)
 const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
@@ -25,7 +24,6 @@ function heroHTML() {
   return `
   <section class="section hero" id="top" data-shape="${hero.shapes[0]}">
     <div class="section-inner">
-      <p class="hero-shape-label mono" id="hero-shape-label" aria-live="off">${heroShapeLabel(hero.shapes[0])}</p>
       <p class="hero-en mono">${hero.en}</p>
       <p class="hero-sub">${hero.sub}</p>
     </div>
@@ -135,7 +133,7 @@ scene.add(group)
 
 const composer = new EffectComposer(renderer)
 composer.addPass(new RenderPass(scene, camera))
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.22, 0.25, 0.72)
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.32)
 composer.addPass(bloom)
 composer.addPass(new OutputPass())
 
@@ -174,14 +172,6 @@ let mouseOn = 0
 // 首頁輪播：停在首頁時每隔幾秒換下一個形狀
 let heroIdx = 0
 let heroTimer = 0
-function setHeroVisual(shape) {
-  const profile = heroVisualProfile(shape)
-  gsap.to(morph.uniforms.uSize, { value: profile.size, duration: 0.7 })
-  gsap.to(morph.uniforms.uOpacity, { value: profile.opacity, duration: 0.7 })
-  gsap.to(morph.uniforms.uDensity, { value: profile.density, duration: 0.7 })
-  document.getElementById('hero-shape-label').textContent = heroShapeLabel(shape)
-}
-
 function scheduleHero() {
   clearTimeout(heroTimer)
   if (current !== 0) return
@@ -189,7 +179,6 @@ function scheduleHero() {
     if (current !== 0 || document.hidden) return scheduleHero()
     heroIdx = (heroIdx + 1) % hero.shapes.length
     morph.setTarget(shapes[hero.shapes[heroIdx]])
-    setHeroVisual(hero.shapes[heroIdx])
     scheduleHero()
   }, 4200)
 }
@@ -217,12 +206,8 @@ function goTo(index) {
   gsap.to(group.position, { x: l.x, y: l.y, duration: 2, ease: 'power3.inOut' })
   gsap.to(group.scale, { x: l.scale, y: l.scale, z: l.scale, duration: 2, ease: 'power3.inOut' })
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
-  if (index === 0) setHeroVisual(hero.shapes[heroIdx])
-  else {
-    gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
-    gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
-    gsap.to(morph.uniforms.uDensity, { value: 1, duration: 2 })
-  }
+  gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
+  gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
   gsap.to({ v: spin }, { v: index === 0 ? 0.12 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
@@ -464,7 +449,6 @@ async function start() {
 
   if (previewShape) {
     morph.setTarget(shapes[previewShape])
-    if (heroShapeLabel(previewShape)) setHeroVisual(previewShape)
     spin = 0.55
     return
   }
