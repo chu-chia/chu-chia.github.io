@@ -253,16 +253,3 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
   #sections::before { background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 62%); }
   .section.contact { align-items: flex-end; padding-top: 42vh; }
 }
-
-/* 開發用調參面板 */
-#tuner { position: fixed; right: 16px; top: 70px; z-index: 50; width: 260px; padding: 12px 14px; background: rgba(10, 12, 14, 0.85); border: 1px solid rgba(232, 236, 239, 0.2); border-radius: 10px; font: 12px/1.4 'Noto Sans TC', sans-serif; color: #e8ecef; cursor: auto; backdrop-filter: blur(8px); }
-#tuner * { cursor: auto; }
-#tuner b { display: block; font-weight: 500; margin-bottom: 6px; }
-#tuner label { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-top: 8px; }
-#tuner output { font-family: var(--mono); color: #9fd3ff; }
-#tuner input { grid-column: 1 / -1; width: 100%; accent-color: #e8ecef; }
-#tuner .t-row { display: flex; gap: 6px; margin-top: 12px; }
-#tuner button { flex: 1; padding: 6px 0; border: 1px solid rgba(232, 236, 239, 0.3); border-radius: 6px; font-size: 12px; }
-#tuner button:hover { background: #e8ecef; color: #000; }
-#tuner.min label, #tuner.min [data-copy], #tuner.min [data-reset] { display: none; }
-#tuner.min { width: auto; }

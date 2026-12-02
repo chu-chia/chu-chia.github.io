@@ -126,7 +126,6 @@ const dust = createDust(isMobile ? 220 : 520)
 scene.add(dust.points)
 
 const morph = new ParticleMorph(renderer, SIM, { half: isMobile })
-if (import.meta.env.DEV) import('./tuner.js').then((m) => m.createTuner(morph.sim))
 const group = new THREE.Group()
 group.add(morph.points)
 scene.add(group)
