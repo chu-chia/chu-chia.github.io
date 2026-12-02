@@ -7,7 +7,7 @@
 | bike-sv650.glb | Motorcycle, Suzuki SV650 | Paul Spooner | CC-BY 3.0 | https://poly.pizza/m/1yfyze7uGxS |
 | ar-glasses.glb | Glasses | iPoly3D | CC0 1.0 | https://poly.pizza/m/j3zHqDAnzH |
 
-Sketchfab 頁面同時寫著「MODEL AND TEXTURE FROM Ride 5」。原作者是否有權再授權此模型尚待確認；正式公開前需換成來源明確的模型，或取得權利人允許。
+`ninja-h2r-points.bin` 是上述模型的粒子化改作，依 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) 分享。Sketchfab 頁面註明模型與貼圖來自 Ride 5；網站只使用幾何取樣的粒子座標，未使用貼圖。
 
 ## 背景照片（Wikimedia Commons，已調色、模糊）
 | 檔案 | 作者 | 授權 |
