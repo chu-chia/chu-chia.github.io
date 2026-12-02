@@ -9,8 +9,8 @@
 ## 背景照片（Wikimedia Commons，已調色、模糊）
 | 檔案 | 作者 | 授權 |
 |---|---|---|
-| concrete.jpg | seier+seier（Bellahøj koblingsstation, Copenhagen） | CC BY 2.0 |
-| mist.jpg（預設背景） | Yrjö Jyske（Misty night in Finland） | CC BY 4.0 |
+| concrete.jpg | seier+seier（Bellahøj koblingsstation, Copenhagen） | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) |
+| mist.jpg（預設背景） | [Yrjö Jyske（Misty night in Finland）](https://commons.wikimedia.org/wiki/File:Misty_night_in_Finland.jpg) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | forest.jpg | Bureau of Land Management（My Public Lands） | Public domain |
 
-正式上線前，CC-BY 素材要在頁尾列出作者與授權。
+網站聯絡頁列有使用中素材的作者、授權，以及照片修改說明。

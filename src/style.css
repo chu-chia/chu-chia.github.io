@@ -238,7 +238,9 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
 .contact-list a span { font-size: 10px; color: var(--dim); }
 .contact-list a:hover { background: var(--white); color: var(--black); text-shadow: none; }
 .contact-list a:hover span { color: rgba(0, 0, 0, 0.55); }
-.credits { margin-top: 36px; font-size: 10.5px; line-height: 1.7; color: rgba(232, 236, 239, 0.45); max-width: 620px; margin-inline: auto; }
+.credits { margin-top: 36px; font-size: 11px; line-height: 1.7; color: rgba(232, 236, 239, 0.75); max-width: 620px; margin-inline: auto; }
+.credits a { text-decoration: underline; text-underline-offset: 2px; }
+.credits a:hover, .credits a:focus-visible { color: var(--white); }
 .section.contact .p-index { margin-bottom: 14px; }
 
 @media (max-width: 760px) {

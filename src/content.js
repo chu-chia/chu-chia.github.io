@@ -72,6 +72,7 @@ export const projects = [
       '連線不穩時模型自動重試，中文改用剪貼簿貼上',
     ],
     role: '改作與實機調校（原專案 boboabw/phone-agent）',
+    links: [{ label: '原專案 ↗', href: 'https://github.com/boboabw/phone-agent' }],
     shots: [null],
   },
   {
@@ -133,7 +134,7 @@ export const projects = [
     tags: ['React 18', 'TypeScript', 'Ant Design', 'Vite', 'REST API'],
     body: '團隊專案，後端 API 由其他成員提供，我負責整個網頁前端：依照 API 規格串接、處理各角色的權限畫面，最近一輪把整個介面改版成深色側欄、支援深色模式和手機版。',
     points: [
-      '負責前端開發，約 460 個 commit 中有 400 個是我做的',
+      '串接學生、課程、出缺勤與通知等模組的前端操作流程',
       '依各角色權限拆分畫面與操作，統一處理錯誤與載入狀態',
       'UI/UX 全面改版：共用統計卡與篩選元件、深色模式、手機版排版',
       '依 issue 逐張實測並記錄結果',
@@ -198,5 +199,5 @@ export const contact = {
     ['GITLAB', 'jerry.20070419', 'https://gitlab.com/jerry.20070419'],
     ['INSTAGRAM', 'chu_wei.0419', 'https://www.instagram.com/chu_wei.0419/'],
   ],
-  credits: '3D 模型：Glasses by iPoly3D（CC0）、Motorcycle, Suzuki SV650 by Paul Spooner（CC-BY 3.0）· 背景照片：Misty night in Finland by Yrjö Jyske（CC BY 4.0）· 皆經調色與轉換',
+  credits: '素材作者：<a href="https://poly.pizza/m/1yfyze7uGxS" target="_blank" rel="noopener">Paul Spooner</a>（Suzuki SV650，<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>）· <a href="https://commons.wikimedia.org/wiki/File:Misty_night_in_Finland.jpg" target="_blank" rel="noopener">Yrjö Jyske</a>（Misty night in Finland，<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>）· seier+seier（Bellahøj koblingsstation，<a href="https://creativecommons.org/licenses/by/2.0/" target="_blank" rel="noopener">CC BY 2.0</a>）· <a href="https://poly.pizza/m/j3zHqDAnzH" target="_blank" rel="noopener">iPoly3D</a>（Glasses，CC0）。模型轉為粒子呈現，背景照片經調色與模糊處理。',
 }
