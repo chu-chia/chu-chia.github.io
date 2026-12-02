@@ -169,6 +169,7 @@ function goTo(index) {
   const el = sectionEls[index]
   const shape = shapes[el.dataset.shape]
   sectionEls.forEach((s, i) => s.classList.toggle('active', i === index))
+  document.body.classList.toggle('reading', sectionEls[index].classList.contains('open'))
   document.getElementById('counter').textContent = `${pad(index)} / ${pad(sectionEls.length - 1)}`
   if (!shape) return
   morph.setTarget(shape)
@@ -199,10 +200,13 @@ function step(dir) {
   goTo(next)
 }
 
+// 只多出幾 px（字的行高、陰影）不算能捲，免得每頁都要多滑一次
+const scrollable = (box) => box.scrollHeight - box.clientHeight > 40
+
 // 展開卡片裡的內容如果還能往該方向捲，就讓它自己捲，不換頁
 function canScrollInside(target, dy) {
   const box = target.closest?.('.section-inner')
-  if (!box || box.scrollHeight <= box.clientHeight + 1) return false
+  if (!box || !scrollable(box)) return false
   return dy > 0 ? box.scrollTop + box.clientHeight < box.scrollHeight - 1 : box.scrollTop > 0
 }
 
@@ -233,16 +237,40 @@ addEventListener('wheel', (e) => {
   if (Math.abs(wheelAcc) > 30) step(Math.sign(wheelAcc))
 }, { passive: false })
 
-let touchY = null
-addEventListener('touchstart', (e) => { touchY = e.touches[0].clientY }, { passive: true })
+// 手機：滑動途中有捲到卡片內容就不換頁；卡片捲到底後要另外再滑一次才換頁
+let touch = null
+addEventListener('touchstart', (e) => {
+  // 手指不在卡片上（例如按在背景粒子上）也算在捲目前這頁的內容
+  const inside = e.target.closest?.('.section-inner')
+  const box = inside || sectionEls[current]?.querySelector('.section-inner')
+  const t = e.touches[0]
+  touch = {
+    x: t.clientX, y: t.clientY, lastY: t.clientY, time: performance.now(), box, inside: !!inside,
+    top: box ? box.scrollTop : 0,
+    atTop: !box || !scrollable(box) || box.scrollTop <= 0,
+    atEnd: !box || !scrollable(box) || box.scrollTop + box.clientHeight >= box.scrollHeight - 1,
+  }
+}, { passive: true })
 addEventListener('touchmove', (e) => {
-  if (!canScrollInside(e.target, touchY - e.touches[0].clientY)) e.preventDefault()
+  if (!touch) return
+  const y = e.touches[0].clientY
+  const box = touch.box
+  if (!touch.inside && box && scrollable(box)) box.scrollTop += touch.lastY - y
+  touch.lastY = y
+  if (!canScrollInside(e.target, touch.y - y)) e.preventDefault()
 }, { passive: false })
 addEventListener('touchend', (e) => {
-  if (touchY === null || !ready) return
-  const dy = touchY - e.changedTouches[0].clientY
-  touchY = null
-  if (Math.abs(dy) > 50 && !canScrollInside(e.target, dy) && performance.now() >= lockUntil) step(Math.sign(dy))
+  const t = touch
+  touch = null
+  if (!t || !ready) return
+  const c = e.changedTouches[0]
+  const dy = t.y - c.clientY
+  const dx = t.x - c.clientX
+  if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx) * 1.5) return
+  if (t.box && scrollable(t.box) && Math.abs(t.box.scrollTop - t.top) > 2) return
+  if (dy > 0 && !t.atEnd) return
+  if (dy < 0 && !t.atTop) return
+  if (performance.now() >= lockUntil) step(Math.sign(dy))
 })
 
 addEventListener('keydown', (e) => {
@@ -274,6 +302,10 @@ $sections.addEventListener('click', (e) => {
   const sec = btn.closest('.section')
   const open = sec.classList.toggle('open')
   btn.textContent = open ? 'LESS －' : 'MORE ＋'
+  document.body.classList.toggle('reading', open)
+  // 手機：展開後把卡片捲進畫面；收合時捲回頂端
+  const box = sec.querySelector('.section-inner')
+  if (isMobile) setTimeout(() => box.scrollTo({ top: open ? Math.max(0, btn.offsetTop - 12) : 0, behavior: 'smooth' }), open ? 380 : 0)
 })
 
 const $sound = document.getElementById('sound')

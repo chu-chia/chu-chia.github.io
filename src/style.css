@@ -253,3 +253,13 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
   #sections::before { background: linear-gradient(0deg, rgba(0, 0, 0, 0.7) 0%, rgba(0, 0, 0, 0.45) 45%, rgba(0, 0, 0, 0) 62%); }
   .section.contact { align-items: flex-end; padding-top: 42vh; }
 }
+
+/* 手機展開卡片：內容區往上擴，粒子調暗，方便閱讀 */
+#gl { transition: opacity 0.6s ease; }
+@media (max-width: 760px) {
+  .section { transition: visibility 0s 0.9s, padding-top 0.5s ease; }
+  .section.open { padding-top: 84px; padding-bottom: 44px; }
+  body.reading #gl { opacity: 0.35; }
+  .section-inner { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+}
+@media (max-width: 760px) { .section.active { transition: padding-top 0.5s ease; } }
