@@ -8,8 +8,9 @@ import { ParticleMorph } from './particles.js'
 import { loadShapes } from './shapes.js'
 import { createBackground, createDust } from './background.js'
 import { Sound } from './audio.js'
-import { hero, projects, about, skills, contact } from './content.js'
+import { hero, projects, skills, contact } from './content.js'
 import { resetSectionScroll } from './section-scroll.js'
+import { tiltFromDelta } from './orientation.js'
 
 const params = new URLSearchParams(location.search)
 const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
@@ -60,18 +61,6 @@ function projectHTML(p, i) {
   </section>`
 }
 
-function aboutHTML(n) {
-  return `
-  <section class="section project" id="about" data-shape="${about.shape}">
-    <div class="section-inner">
-      <p class="p-index mono"><i>${pad(n)}</i>${about.zh}</p>
-      <h2 class="p-title">${about.title}</h2>
-      ${about.body.map((t) => `<p class="p-line">${t}</p>`).join('')}
-      <div class="p-tags mono">${about.interests.map((t) => `<span>${t}</span>`).join('')}</div>
-    </div>
-  </section>`
-}
-
 function skillsHTML(n) {
   return `
   <section class="section project" id="skills" data-shape="${skills.shape}">
@@ -96,7 +85,7 @@ function contactHTML(n) {
 }
 
 const n = projects.length
-$sections.innerHTML = heroHTML() + projects.map(projectHTML).join('') + aboutHTML(n + 1) + skillsHTML(n + 2) + contactHTML(n + 3)
+$sections.innerHTML = heroHTML() + projects.map(projectHTML).join('') + skillsHTML(n + 1) + contactHTML(n + 2)
 const sectionEls = [...document.querySelectorAll('.section')]
 
 // 標題一律單行：寬度放不下就把字縮小到剛好
@@ -313,6 +302,7 @@ addEventListener('keydown', (e) => {
 })
 
 document.querySelector('.brand').addEventListener('click', (e) => { e.preventDefault(); if (ready) goTo(0) })
+document.getElementById('top-button').addEventListener('click', () => { if (ready) goTo(0) })
 
 /* ---------- 事件 ---------- */
 // 陀螺儀：手機左右、前後轉動時，背景和視角跟著微微位移。
@@ -325,10 +315,10 @@ function onOrient(e) {
   if (angle === 90) { x = e.beta; y = -e.gamma }
   if (angle === -90 || angle === 270) { x = -e.beta; y = e.gamma }
   if (!tiltBase) tiltBase = { x, y }
-  tiltBase.x += (x - tiltBase.x) * 0.004
-  tiltBase.y += (y - tiltBase.y) * 0.004
-  const clamp = (v) => Math.max(-1, Math.min(1, v))
-  tilt.set(clamp((x - tiltBase.x) / 25), clamp(-(y - tiltBase.y) / 25))
+  tiltBase.x += (x - tiltBase.x) * 0.002
+  tiltBase.y += (y - tiltBase.y) * 0.002
+  const next = tiltFromDelta(x - tiltBase.x, y - tiltBase.y)
+  tilt.set(next.x, next.y)
 }
 function enableTilt() {
   addEventListener('deviceorientation', onOrient)
@@ -401,11 +391,11 @@ function frame() {
 
   mouseSmooth.lerp(mouse, 1 - Math.pow(0.001, dt))
   tiltSmooth.lerp(tilt, 1 - Math.pow(0.02, dt))
-  view.copy(mouseSmooth).add(tiltSmooth).clampScalar(-1.2, 1.2)
-  camera.position.x = view.x * 0.55
-  camera.position.y = view.y * 0.35
+  view.copy(isMobile ? tiltSmooth : mouseSmooth).clampScalar(-1.2, 1.2)
+  camera.position.x = view.x * (isMobile ? 0.9 : 0.55)
+  camera.position.y = view.y * (isMobile ? 0.55 : 0.35)
   camera.lookAt(0, 0, 0)
-  bg.uniforms.uMouse.value.copy(view)
+  bg.uniforms.uMouse.value.copy(view).multiplyScalar(isMobile ? 1.6 : 1)
 
   raycaster.setFromCamera(mouse, camera)
   raycaster.ray.intersectPlane(plane, mouseWorld)

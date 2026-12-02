@@ -161,17 +161,6 @@ export const projects = [
   },
 ]
 
-export const about = {
-  shape: 'fuji',
-  title: 'About',
-  zh: '關於我',
-  body: [
-    '我是朱嘉瑋，英文名 Allen。想到一個點子就想把它做出來：從網頁前後端、資料庫，到 ESP32、樹莓派和 AR 眼鏡都會碰，喜歡讓軟體和真實世界接起來。',
-    '寫程式以外的時間，大多在騎我的 Ninja 400 跑山，或是去日本旅行，回來再把一路拍的畫面剪成影片。騎跡這個專案，就是從跟朋友騎車常走散開始的。',
-  ],
-  interests: ['重機 · Ninja 400', '旅行 · 日本', '硬體 · ESP32', '影片剪輯'],
-}
-
 export const skills = {
   shape: 'skills',
   title: 'Skills',
