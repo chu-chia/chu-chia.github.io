@@ -73,10 +73,10 @@ void main(){
   // 滑鼠：沿著滑鼠移動方向打飛＋往外撥開，力道看滑鼠速度
   vec2 dm=pos.xy-uMouse.xy;
   float md=length(dm);
-  float fall=smoothstep(1.45,0.,md)*uMouseActive;
+  float fall=smoothstep(1.3,0.,md)*uMouseActive;
   float spd=length(uMouseVel.xy);
   vec3 radial=vec3(normalize(dm+1e-5),(r-.5)*1.4);
-  acc+=(uMouseVel*(2.4+r*2.6)+radial*(.25+spd*1.4))*fall*(11.+r*10.);
+  acc+=(uMouseVel*(2.4+r*2.6)+radial*(.25+spd*1.4))*fall*(7.+r*6.);
 
   // 點擊爆開：一次性的往外衝量
   vec3 bd=pos-uBurstOrigin;

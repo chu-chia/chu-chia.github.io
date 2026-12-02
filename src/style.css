@@ -217,3 +217,4 @@ body.cursor-hover #cursor-ring { width: 56px; height: 56px; border-color: rgba(2
   .p-line { font-size: 15px; margin-top: 18px; }
   .p-shots { grid-template-columns: 1fr; }
 }
+.p-shots > :only-child, .p-shots > :last-child:nth-child(odd) { grid-column: 1 / -1; }

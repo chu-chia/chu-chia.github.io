@@ -2,23 +2,12 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshSurfaceSampler } from 'three/examples/jsm/math/MeshSurfaceSampler.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { WIREFRAMES } from './wireframes.js'
 
 // 每個形狀的設定：model＝GLB 檔，rot＝擺正用的旋轉（弧度），size＝外接球半徑。
 export const SHAPES = {
   ar: { model: '/models/ar-glasses.glb', rot: [0.25, -0.5, 0], size: 1.05 },
-  hololens: { model: '/models/ar-hololens.glb', rot: [0.15, -0.5, 0], size: 2.1 },
   ride: { model: '/models/bike-sv650.glb', rot: [0.1, -0.7, 0], size: 2.3 },
-  'ar-glasses': { model: '/models/ar-glasses.glb', rot: [0.2, -0.4, 0], size: 2.1 },
-  'bike-moto': { model: '/models/bike-moto.glb', rot: [0.1, -0.9, 0], size: 2.3 },
-  'jarvis-robot': { model: '/models/jarvis-robot.glb', rot: [0, -0.3, 0], size: 2.1 },
-  phone: { model: '/models/phone.glb', rot: [0.2, -0.5, 0.1], size: 2.0 },
-  phone2: { model: '/models/phone2.glb', rot: [0.2, -0.5, 0.1], size: 2.0 },
-  blocks: { model: '/models/blocks.glb', rot: [0.3, -0.6, 0], size: 2.0 },
-  pin: { model: '/models/pin.glb', rot: [0, -0.4, 0], size: 2.0 },
-  coins: { model: '/models/coins.glb', rot: [0.3, -0.4, 0], size: 2.1 },
-  school: { model: '/models/school.glb', rot: [0.15, -0.6, 0], size: 2.3 },
-  concert: { model: '/models/concert.glb', rot: [0.2, -0.5, 0], size: 2.3 },
-  'jarvis-mic': { model: '/models/jarvis-mic.glb', rot: [0, -0.3, 0], size: 2.0 },
 }
 
 const rand = () => Math.random()
@@ -189,6 +178,8 @@ export async function loadShapes(names, count, onProgress) {
         result[name] = sampleText('朱嘉瑋', count)
       } else if (name === 'ar') {
         result[name] = await sampleArWorkspace(loader, count)
+      } else if (WIREFRAMES[name]) {
+        result[name] = WIREFRAMES[name](count)
       } else if (name === 'jarvis') {
         result[name] = sampleDataBall(count)
       } else {
