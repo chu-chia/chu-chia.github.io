@@ -157,6 +157,9 @@ let ready = false
 let spin = 0 // 形狀轉動幅度：名字幾乎不轉，模型慢慢擺
 const mouse = new THREE.Vector2()
 const mouseSmooth = new THREE.Vector2()
+const tilt = new THREE.Vector2() // 陀螺儀傾斜（-1～1），手機用
+const tiltSmooth = new THREE.Vector2()
+const view = new THREE.Vector2()
 const mouseWorld = new THREE.Vector3()
 const raycaster = new THREE.Raycaster()
 const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
@@ -293,6 +296,34 @@ addEventListener('keydown', (e) => {
 document.querySelector('.brand').addEventListener('click', (e) => { e.preventDefault(); if (ready) goTo(0) })
 
 /* ---------- 事件 ---------- */
+// 陀螺儀：手機左右、前後轉動時，背景和視角跟著微微位移。
+// 以第一次讀到的角度當基準，慢慢跟著使用者的拿法漂移，所以不管怎麼拿都從中間開始。
+let tiltBase = null
+function onOrient(e) {
+  if (e.gamma == null || e.beta == null) return
+  const angle = screen.orientation?.angle ?? window.orientation ?? 0
+  let x = e.gamma, y = e.beta
+  if (angle === 90) { x = e.beta; y = -e.gamma }
+  if (angle === -90 || angle === 270) { x = -e.beta; y = e.gamma }
+  if (!tiltBase) tiltBase = { x, y }
+  tiltBase.x += (x - tiltBase.x) * 0.004
+  tiltBase.y += (y - tiltBase.y) * 0.004
+  const clamp = (v) => Math.max(-1, Math.min(1, v))
+  tilt.set(clamp((x - tiltBase.x) / 25), clamp(-(y - tiltBase.y) / 25))
+}
+function enableTilt() {
+  addEventListener('deviceorientation', onOrient)
+}
+if (matchMedia('(pointer: coarse)').matches && 'DeviceOrientationEvent' in window) {
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    // iPhone：要在使用者點擊時才能要權限
+    const ask = () => {
+      DeviceOrientationEvent.requestPermission().then((r) => r === 'granted' && enableTilt()).catch(() => {})
+    }
+    addEventListener('touchend', ask, { once: true })
+  } else enableTilt()
+}
+
 addEventListener('pointermove', (e) => {
   mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
   mouseOn = 1
@@ -350,10 +381,12 @@ function frame() {
   dust.uniforms.uTime.value = t
 
   mouseSmooth.lerp(mouse, 1 - Math.pow(0.001, dt))
-  camera.position.x = mouseSmooth.x * 0.55
-  camera.position.y = mouseSmooth.y * 0.35
+  tiltSmooth.lerp(tilt, 1 - Math.pow(0.02, dt))
+  view.copy(mouseSmooth).add(tiltSmooth).clampScalar(-1.2, 1.2)
+  camera.position.x = view.x * 0.55
+  camera.position.y = view.y * 0.35
   camera.lookAt(0, 0, 0)
-  bg.uniforms.uMouse.value.copy(mouseSmooth)
+  bg.uniforms.uMouse.value.copy(view)
 
   raycaster.setFromCamera(mouse, camera)
   raycaster.ray.intersectPlane(plane, mouseWorld)
