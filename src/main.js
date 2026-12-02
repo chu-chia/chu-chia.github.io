@@ -33,7 +33,8 @@ function heroHTML() {
 function projectHTML(p, i) {
   const links = (p.links || []).map((l) => `<a class="p-link" href="${l.href}" target="_blank" rel="noopener">${l.label}</a>`).join('')
   const shots = (p.shots || [])
-    .map((s) => (s ? `<img src="${s}" alt="" loading="lazy" />` : `<div class="shot-empty">SCREENSHOT · 待補</div>`))
+    .filter(Boolean)
+    .map((s) => `<img src="${s}" alt="" loading="lazy" />`)
     .join('')
   return `
   <section class="section project" id="${p.id}" data-shape="${p.shape}">
@@ -168,6 +169,14 @@ function goTo(index) {
   current = index
   const el = sectionEls[index]
   const shape = shapes[el.dataset.shape]
+  // 離開的頁面把展開的細項收起來，下次回來是關著的
+  for (const sec of sectionEls) {
+    if (sec === el || !sec.classList.contains('open')) continue
+    sec.classList.remove('open')
+    const btn = sec.querySelector('[data-toggle]')
+    if (btn) btn.textContent = 'MORE ＋'
+    setTimeout(() => { if (!sec.classList.contains('active')) sec.querySelector('.section-inner').scrollTop = 0 }, 900)
+  }
   sectionEls.forEach((s, i) => s.classList.toggle('active', i === index))
   document.body.classList.toggle('reading', sectionEls[index].classList.contains('open'))
   document.getElementById('counter').textContent = `${pad(index)} / ${pad(sectionEls.length - 1)}`
