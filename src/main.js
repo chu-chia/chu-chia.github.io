@@ -208,7 +208,7 @@ function goTo(index) {
   // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
   gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
   gsap.to(morph.uniforms.uOpacity, { value: 0.85 * Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
-  gsap.to({ v: spin }, { v: index === 0 ? 0.28 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
+  gsap.to({ v: spin }, { v: index === 0 ? 0.12 : sectionEls[index].dataset.layout === 'center' || sectionEls[index].id === 'skills' ? 0.12 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
   sound.whoosh()
 }
 
