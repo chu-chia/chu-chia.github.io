@@ -109,7 +109,7 @@ export const projects = [
   {
     id: 'wealth',
     shape: 'wealth',
-    title: 'Wealth ≠ Equality',
+    title: 'Rich, Not Equal',
     zh: '富國不一定人人富',
     line: 'DBMS 期中專題：用 22 個國家 14 年的公開資料，回答一個問題——國家變有錢，財富會不會比較平均？',
     tags: ['MariaDB', 'SQL', 'Python', 'ER Model', 'Open Data'],
