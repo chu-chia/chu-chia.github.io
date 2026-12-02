@@ -121,6 +121,7 @@ button { font: inherit; color: inherit; background: none; border: 0; }
 /* hero */
 .section.hero { justify-content: center; align-items: flex-start; padding-top: calc(50vh + 110px); }
 .section.hero .section-inner { text-align: center; width: auto; }
+.hero-shape-label { font-size: 11px; color: var(--white); letter-spacing: 0.24em; margin-bottom: 20px; }
 .hero-en { font-size: clamp(14px, 1.6vw, 18px); color: var(--dim); letter-spacing: 0.5em; margin-bottom: 18px; }
 .hero-sub { font-size: 13px; color: var(--dim); font-weight: 300; letter-spacing: 0.1em; }
 
