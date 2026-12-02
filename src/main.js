@@ -13,7 +13,8 @@ import { hero, projects } from './content.js'
 const params = new URLSearchParams(location.search)
 const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
 const isMobile = matchMedia('(max-width: 760px)').matches
-const COUNT = isMobile ? 26000 : 72000
+const SIM = isMobile ? 160 : 268 // 模擬貼圖邊長，粒子數＝邊長平方
+const COUNT = SIM * SIM
 
 /* ---------- DOM ---------- */
 const $sections = document.getElementById('sections')
@@ -76,7 +77,7 @@ scene.add(bg.mesh)
 const dust = createDust(isMobile ? 220 : 520)
 scene.add(dust.points)
 
-const morph = new ParticleMorph(COUNT)
+const morph = new ParticleMorph(renderer, SIM, { half: isMobile })
 const group = new THREE.Group()
 group.add(morph.points)
 scene.add(group)
@@ -110,10 +111,8 @@ const mouseSmooth = new THREE.Vector2()
 const mouseWorld = new THREE.Vector3()
 const raycaster = new THREE.Raycaster()
 const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
-// 滑鼠軌跡：最近 TRAIL 個位置，越快越強、慢慢衰減，粒子沿著軌跡被打散
-const trail = morph.uniforms.uTrail.value
-const lastWorld = new THREE.Vector3(99, 99, 0)
-let trailHead = 0
+const lastLocal = new THREE.Vector3()
+const mouseVel = new THREE.Vector3()
 let mouseOn = 0
 
 function goTo(index) {
@@ -125,8 +124,6 @@ function goTo(index) {
   document.getElementById('counter').textContent = `${pad(index)} / ${pad(projects.length)}`
   if (!shape) return
   morph.setTarget(shape)
-  gsap.killTweensOf(morph.uniforms.uProgress)
-  gsap.to(morph.uniforms.uProgress, { value: 1, duration: 2.4, ease: 'none' })
   const l = layoutFor(index)
   gsap.to(group.position, { x: l.x, y: l.y, duration: 2, ease: 'power3.inOut' })
   gsap.to(group.scale, { x: l.scale, y: l.scale, z: l.scale, duration: 2, ease: 'power3.inOut' })
@@ -201,11 +198,7 @@ document.addEventListener('pointerleave', () => { mouseOn = 0 })
 
 addEventListener('pointerdown', (e) => {
   if (e.target.closest('a, button, .p-card-body, img')) return
-  morph.uniforms.uBurstOrigin.value.copy(mouseWorld)
-  gsap.killTweensOf(morph.uniforms.uBurst)
-  gsap.timeline()
-    .to(morph.uniforms.uBurst, { value: 1, duration: 0.22, ease: 'power3.out' })
-    .to(morph.uniforms.uBurst, { value: 0, duration: 1.8, ease: 'power3.inOut' })
+  morph.burst(group.worldToLocal(mouseWorld.clone()))
   sound.burst()
 })
 
@@ -247,7 +240,6 @@ function frame() {
   clock.update()
   const dt = Math.min(clock.getDelta(), 0.05)
   const t = clock.getElapsed()
-  morph.uniforms.uTime.value = t
   dust.uniforms.uTime.value = t
 
   mouseSmooth.lerp(mouse, 1 - Math.pow(0.001, dt))
@@ -260,15 +252,16 @@ function frame() {
   raycaster.ray.intersectPlane(plane, mouseWorld)
   // 換算成粒子群組自己的座標（群組有位移和縮放）
   const local = group.worldToLocal(mouseWorld.clone())
-  const speed = local.distanceTo(lastWorld) / Math.max(dt, 1e-3)
-  for (const v of trail) v.w *= Math.pow(0.12, dt)
-  if (mouseOn && local.distanceTo(lastWorld) > 0.04) {
-    trail[trailHead].set(local.x, local.y, local.z, Math.min(1, 0.35 + speed * 0.06))
-    trailHead = (trailHead + 1) % trail.length
-    lastWorld.copy(local)
-  }
-  morph.uniforms.uMouse.value.copy(local)
-  morph.uniforms.uMouseActive.value += (mouseOn - morph.uniforms.uMouseActive.value) * Math.min(1, dt * 6)
+  // 滑鼠速度（每秒移動多少），稍微平滑，避免單格抖動
+  const v = local.clone().sub(lastLocal).divideScalar(Math.max(dt, 1e-3))
+  if (v.length() > 40) v.setLength(40)
+  mouseVel.lerp(v, Math.min(1, dt * 18))
+  lastLocal.copy(local)
+  const sim = morph.sim
+  sim.uMouse.value.copy(local)
+  sim.uMouseVel.value.copy(mouseVel)
+  sim.uMouseActive.value += (mouseOn - sim.uMouseActive.value) * Math.min(1, dt * 6)
+  morph.update(dt, t)
 
   group.rotation.y = Math.sin(t * 0.25) * spin
   group.rotation.x = Math.sin(t * 0.17) * spin * 0.15
@@ -299,7 +292,6 @@ async function start() {
 
   if (previewShape) {
     morph.setTarget(shapes[previewShape])
-    gsap.to(morph.uniforms.uProgress, { value: 1, duration: 2.4, ease: 'none' })
     spin = 0.55
     return
   }

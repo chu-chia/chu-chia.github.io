@@ -1,4 +1,10 @@
 import * as THREE from 'three'
+import gsap from 'gsap'
+import { GPUComputationRenderer } from 'three/examples/jsm/misc/GPUComputationRenderer.js'
+
+// 粒子用 GPU 物理模擬：每顆粒子在貼圖裡存「位置」和「速度」，每格畫面更新一次。
+// 彈簧把粒子拉向目標形狀；滑鼠給衝量把粒子打飛；亂流讓飛出去的粒子打轉再飄回來。
+// 換頁只換目標，粒子從當下位置繼續飛，不會跳。
 
 // Ashima simplex noise（MIT）
 const NOISE = /* glsl */ `
@@ -30,65 +36,89 @@ vec3 noise3(vec3 p){
 }
 `
 
-const vertexShader = /* glsl */ `
+const velocityShader = /* glsl */ `
+uniform sampler2D tPrev;
+uniform sampler2D tNext;
+uniform float uReveal;
 uniform float uTime;
-uniform float uProgress;
-uniform float uSize;
-uniform float uPixelRatio;
-uniform float uScatter;
+uniform float uDt;
+uniform float uSpring;
+uniform float uDamp;
+uniform float uChaos;
 uniform vec3 uMouse;
-uniform vec4 uTrail[TRAIL];
+uniform vec3 uMouseVel;
 uniform float uMouseActive;
 uniform vec3 uBurstOrigin;
 uniform float uBurst;
-attribute vec3 aTo;
-attribute vec4 aRand;
-varying float vAlpha;
 ${NOISE}
-float ease(float t){return t<.5?4.*t*t*t:1.-pow(-2.*t+2.,3.)/2.;}
 void main(){
-  float delay=aRand.x*.35;
-  float t=clamp((uProgress-delay)/.65,0.,1.);
-  float e=ease(t);
-  vec3 p=mix(position,aTo,e);
-  float mid=sin(t*3.14159);
-  vec3 n=noise3(p*.45+vec3(0.,0.,uTime*.12));
-  p+=n*mid*uScatter*(.6+aRand.y*1.4);
-  p+=noise3(p*1.6+uTime*.25)*.018;
+  vec2 uv=gl_FragCoord.xy/resolution.xy;
+  vec3 pos=texture2D(texturePosition,uv).xyz;
+  vec3 vel=texture2D(textureVelocity,uv).xyz;
+  vec4 nx=texture2D(tNext,uv);
+  float r=nx.w;
+  // 依每顆粒子的亂數錯開出發時間
+  vec3 target=r*.75<uReveal?nx.xyz:texture2D(tPrev,uv).xyz;
 
-  // 滑鼠：目前位置推開，走過的軌跡留下亂流，越快越散
-  vec2 dm=p.xy-uMouse.xy;
-  float fm=smoothstep(1.3,0.,length(dm))*uMouseActive;
-  p.xy+=normalize(dm+1e-5)*fm*(.5+aRand.z*.9);
-  p.z+=fm*(aRand.w-.4)*1.2;
-  float turb=0.;
-  for(int i=0;i<TRAIL;i++){
-    vec4 tr=uTrail[i];
-    vec2 d=p.xy-tr.xy;
-    float f=smoothstep(1.5,0.,length(d))*tr.w;
-    p.xy+=normalize(d+1e-5)*f*(.4+aRand.z*1.6);
-    turb+=f;
-  }
-  turb=min(turb,2.2);
-  p+=noise3(p*1.4+vec3(uTime*.8,0.,float(TRAIL)))*turb*(.5+aRand.y*1.3);
-  p.z+=turb*(aRand.w-.45)*1.6;
+  vec3 toT=target-pos;
+  float dist=length(toT);
+  vec3 acc=toT*uSpring*(.55+r*.9);
 
-  vec4 world=modelMatrix*vec4(p,1.);
+  // 離開目標越遠，亂流越強；換頁期間整體再加一層
+  float loose=clamp(dist*.9,0.,1.6);
+  vec3 n=noise3(pos*.55+vec3(0.,0.,uTime*.15));
+  acc+=n*(loose*2.6+uChaos*(2.+r*3.));
+  acc+=noise3(pos*1.7+uTime*.3)*.25;
 
-  vec3 bd=normalize(world.xyz-uBurstOrigin+(aRand.xyz-.5)*.8);
-  bd.z*=.35;
-  float near=smoothstep(3.5,0.,length(world.xy-uBurstOrigin.xy));
-  world.xyz+=bd*uBurst*(.4+aRand.w*1.8)*(.35+near);
+  // 滑鼠：沿著滑鼠移動方向打飛＋往外撥開，力道看滑鼠速度
+  vec2 dm=pos.xy-uMouse.xy;
+  float md=length(dm);
+  float fall=smoothstep(1.45,0.,md)*uMouseActive;
+  float spd=length(uMouseVel.xy);
+  vec3 radial=vec3(normalize(dm+1e-5),(r-.5)*1.4);
+  acc+=(uMouseVel*(2.4+r*2.6)+radial*(.25+spd*1.4))*fall*(11.+r*10.);
 
-  vec4 mv=viewMatrix*world;
-  gl_Position=projectionMatrix*mv;
-  gl_PointSize=uSize*(.35+aRand.w*.9)*uPixelRatio/-mv.z;
-  vAlpha=(.25+.75*aRand.z)*smoothstep(16.,5.,-mv.z);
-  vAlpha*=1.+mid*.6+turb*.3;
+  // 點擊爆開：一次性的往外衝量
+  vec3 bd=pos-uBurstOrigin;
+  float bl=length(bd);
+  acc+=normalize(bd+vec3(1e-4,0.,0.)+(nx.xyz-.5)*.05)*uBurst*smoothstep(4.,0.,bl)*(40.+r*80.);
+
+  vel+=acc*uDt;
+  vel*=exp(-uDamp*uDt);
+  gl_FragColor=vec4(vel,1.);
 }
 `
 
-const fragmentShader = /* glsl */ `
+const positionShader = /* glsl */ `
+uniform float uDt;
+void main(){
+  vec2 uv=gl_FragCoord.xy/resolution.xy;
+  vec4 p=texture2D(texturePosition,uv);
+  vec3 v=texture2D(textureVelocity,uv).xyz;
+  gl_FragColor=vec4(p.xyz+v*uDt,1.);
+}
+`
+
+const renderVertex = /* glsl */ `
+uniform sampler2D tPos;
+uniform sampler2D tVel;
+uniform float uSize;
+uniform float uPixelRatio;
+attribute vec2 aRef;
+attribute vec4 aRand;
+varying float vAlpha;
+void main(){
+  vec3 p=texture2D(tPos,aRef).xyz;
+  float spd=length(texture2D(tVel,aRef).xyz);
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*mv;
+  gl_PointSize=uSize*(.35+aRand.w*.9)*uPixelRatio/-mv.z;
+  // 飛起來的粒子稍微亮一點，看得出軌跡
+  vAlpha=(.25+.75*aRand.z)*smoothstep(16.,5.,-mv.z)*(1.+min(spd*.12,.8));
+}
+`
+
+const renderFragment = /* glsl */ `
 uniform vec3 uColor;
 uniform float uOpacity;
 varying float vAlpha;
@@ -100,69 +130,142 @@ void main(){
 }
 `
 
+function dataTexture(size, data) {
+  const t = new THREE.DataTexture(data, size, size, THREE.RGBAFormat, THREE.FloatType)
+  t.minFilter = t.magFilter = THREE.NearestFilter
+  t.needsUpdate = true
+  return t
+}
+
 export class ParticleMorph {
-  constructor(count) {
-    this.count = count
+  constructor(renderer, size, { half = false } = {}) {
+    this.size = size
+    const count = (this.count = size * size)
+    this.rand = new Float32Array(count)
+    for (let i = 0; i < count; i++) this.rand[i] = Math.random()
+
+    // 目標形狀：上一個與下一個，w 存每顆粒子的亂數
+    this.prevData = new Float32Array(count * 4)
+    this.nextData = new Float32Array(count * 4)
+    for (let i = 0; i < count; i++) {
+      this.prevData[i * 4 + 3] = this.nextData[i * 4 + 3] = this.rand[i]
+    }
+    this.tPrev = dataTexture(size, this.prevData)
+    this.tNext = dataTexture(size, this.nextData)
+
+    const gpu = (this.gpu = new GPUComputationRenderer(size, size, renderer))
+    if (half) gpu.setDataType(THREE.HalfFloatType)
+    const pos0 = gpu.createTexture()
+    const vel0 = gpu.createTexture()
+    // 一開始全部擠在原點，之後爆開成名字
+    const pd = pos0.image.data
+    for (let i = 0; i < count; i++) {
+      pd[i * 4] = (Math.random() - 0.5) * 0.02
+      pd[i * 4 + 1] = (Math.random() - 0.5) * 0.02
+      pd[i * 4 + 2] = (Math.random() - 0.5) * 0.02
+      pd[i * 4 + 3] = 1
+    }
+    this.velVar = gpu.addVariable('textureVelocity', velocityShader, vel0)
+    this.posVar = gpu.addVariable('texturePosition', positionShader, pos0)
+    gpu.setVariableDependencies(this.velVar, [this.posVar, this.velVar])
+    gpu.setVariableDependencies(this.posVar, [this.posVar, this.velVar])
+    this.sim = this.velVar.material.uniforms
+    Object.assign(this.sim, {
+      tPrev: { value: this.tPrev },
+      tNext: { value: this.tNext },
+      uReveal: { value: 1 },
+      uTime: { value: 0 },
+      uDt: { value: 0.016 },
+      uSpring: { value: 7 },
+      uDamp: { value: 3.2 },
+      uChaos: { value: 0 },
+      uMouse: { value: new THREE.Vector3(99, 99, 0) },
+      uMouseVel: { value: new THREE.Vector3() },
+      uMouseActive: { value: 0 },
+      uBurstOrigin: { value: new THREE.Vector3() },
+      uBurst: { value: 0 },
+    })
+    this.posVar.material.uniforms.uDt = { value: 0.016 }
+    const err = gpu.init()
+    if (err) console.error(err)
+
     const geo = new THREE.BufferGeometry()
-    this.from = new Float32Array(count * 3)
-    this.to = new Float32Array(count * 3)
-    const r = new Float32Array(count * 4)
-    for (let i = 0; i < count * 4; i++) r[i] = Math.random()
-    // 一開始全部擠在原點，載入完再爆開成名字
-    for (let i = 0; i < count * 3; i++) this.from[i] = (Math.random() - 0.5) * 0.02
-    this.to.set(this.from)
-    this.rand = r
-    geo.setAttribute('position', new THREE.BufferAttribute(this.from, 3))
-    geo.setAttribute('aTo', new THREE.BufferAttribute(this.to, 3))
-    geo.setAttribute('aRand', new THREE.BufferAttribute(r, 4))
+    const ref = new Float32Array(count * 2)
+    const r4 = new Float32Array(count * 4)
+    for (let i = 0; i < count; i++) {
+      ref[i * 2] = ((i % size) + 0.5) / size
+      ref[i * 2 + 1] = (Math.floor(i / size) + 0.5) / size
+      for (let k = 0; k < 4; k++) r4[i * 4 + k] = Math.random()
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3))
+    geo.setAttribute('aRef', new THREE.BufferAttribute(ref, 2))
+    geo.setAttribute('aRand', new THREE.BufferAttribute(r4, 4))
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 50)
 
     this.uniforms = {
-      uTime: { value: 0 },
-      uProgress: { value: 1 },
+      tPos: { value: null },
+      tVel: { value: null },
       uSize: { value: 26 },
-      uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
-      uScatter: { value: 1.6 },
-      uMouse: { value: new THREE.Vector3(99, 99, 0) },
-      uMouseActive: { value: 0 },
-      uTrail: { value: Array.from({ length: 14 }, () => new THREE.Vector4(99, 99, 0, 0)) },
-      uBurstOrigin: { value: new THREE.Vector3() },
-      uBurst: { value: 0 },
+      uPixelRatio: { value: Math.min(devicePixelRatio, 2) },
       uColor: { value: new THREE.Color('#e8ecef') },
       uOpacity: { value: 0.85 },
     }
-    const mat = new THREE.ShaderMaterial({
-      vertexShader,
-      fragmentShader,
-      defines: { TRAIL: 14 },
-      uniforms: this.uniforms,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    })
-    this.points = new THREE.Points(geo, mat)
-    this.geo = geo
+    this.points = new THREE.Points(
+      geo,
+      new THREE.ShaderMaterial({
+        vertexShader: renderVertex,
+        fragmentShader: renderFragment,
+        uniforms: this.uniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    )
   }
 
-  // 依照 shader 同樣的公式（不含雜訊）算出目前位置，當作下一段的起點，切換到一半也不會跳。
-  snapshot() {
-    const p = this.uniforms.uProgress.value
-    const { from, to, rand, count } = this
+  // 換目標形狀。上一段還沒全部出發時，把「每顆粒子現在追的目標」當作新的上一段，避免跳動。
+  setTarget(shape) {
+    const { prevData, nextData, rand, count } = this
+    const reveal = this.sim.uReveal.value
     for (let i = 0; i < count; i++) {
-      const t = Math.min(Math.max((p - rand[i * 4] * 0.35) / 0.65, 0), 1)
-      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-      const k = i * 3
-      from[k] += (to[k] - from[k]) * e
-      from[k + 1] += (to[k + 1] - from[k + 1]) * e
-      from[k + 2] += (to[k + 2] - from[k + 2]) * e
+      const k = i * 4
+      if (rand[i] * 0.75 < reveal) {
+        prevData[k] = nextData[k]
+        prevData[k + 1] = nextData[k + 1]
+        prevData[k + 2] = nextData[k + 2]
+      }
+      nextData[k] = shape[i * 3]
+      nextData[k + 1] = shape[i * 3 + 1]
+      nextData[k + 2] = shape[i * 3 + 2]
     }
+    this.tPrev.needsUpdate = true
+    this.tNext.needsUpdate = true
+    gsap.killTweensOf(this.sim.uReveal)
+    this.sim.uReveal.value = 0
+    gsap.to(this.sim.uReveal, { value: 1, duration: 0.9, ease: 'none' })
+    gsap.killTweensOf(this.sim.uChaos)
+    gsap.timeline()
+      .to(this.sim.uChaos, { value: 1, duration: 0.45, ease: 'power2.out' })
+      .to(this.sim.uChaos, { value: 0, duration: 1.6, ease: 'power2.inOut' })
   }
 
-  setTarget(target) {
-    this.snapshot()
-    this.to.set(target)
-    this.geo.attributes.position.needsUpdate = true
-    this.geo.attributes.aTo.needsUpdate = true
-    this.uniforms.uProgress.value = 0
+  burst(origin) {
+    this.sim.uBurstOrigin.value.copy(origin)
+    gsap.killTweensOf(this.sim.uBurst)
+    gsap.timeline()
+      .to(this.sim.uBurst, { value: 1, duration: 0.06 })
+      .to(this.sim.uBurst, { value: 0, duration: 0.18 })
+  }
+
+  update(dt, time) {
+    // 分小步算，掉幀時物理也穩定
+    const steps = dt > 0.02 ? 2 : 1
+    const h = dt / steps
+    this.sim.uTime.value = time
+    this.sim.uDt.value = h
+    this.posVar.material.uniforms.uDt.value = h
+    for (let i = 0; i < steps; i++) this.gpu.compute()
+    this.uniforms.tPos.value = this.gpu.getCurrentRenderTarget(this.posVar).texture
+    this.uniforms.tVel.value = this.gpu.getCurrentRenderTarget(this.velVar).texture
   }
 }
