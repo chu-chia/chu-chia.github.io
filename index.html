@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>朱嘉瑋 Allen Chu — Portfolio</title>
+  <meta name="description" content="朱嘉瑋 Allen Chu 的個人作品集：AR、AI 助理、即時定位與硬體專案。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400&family=JetBrains+Mono:wght@300;400&family=Noto+Sans+TC:wght@200;300;400&display=swap" rel="stylesheet" />
+  <script type="module" crossorigin src="/assets/index-BA3bYJhe.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-a6_Xj1vf.css">
+</head>
+<body>
+  <div id="loader">
+    <div class="loader-num"><span id="loader-pct">0</span><small>%</small></div>
+    <div class="loader-label mono">LOADING PARTICLES</div>
+  </div>
+
+  <canvas id="gl"></canvas>
+
+  <header class="hud hud-top">
+    <a class="brand" href="#top">
+      <span class="brand-zh">朱嘉瑋</span>
+      <span class="brand-en mono">ALLEN CHU</span>
+    </a>
+    <button id="sound" class="mono" type="button" aria-pressed="false">SOUND <b>OFF</b></button>
+  </header>
+
+  <div class="hud hud-bottom mono">
+    <span id="counter">00 / 00</span>
+    <span id="hint">SCROLL ↓</span>
+  </div>
+
+  <main id="sections"></main>
+
+  <div id="cursor-dot"></div>
+  <div id="cursor-ring"></div>
+
+</body>
+</html>
