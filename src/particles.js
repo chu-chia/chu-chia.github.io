@@ -50,6 +50,16 @@ uniform vec3 uMouseVel;
 uniform float uMouseActive;
 uniform vec3 uBurstOrigin;
 uniform float uBurst;
+uniform float uMRadius;
+uniform float uMSpeedCap;
+uniform float uMDrag;
+uniform float uMPush;
+uniform float uMPushSpd;
+uniform float uMForce;
+uniform float uTether;
+uniform float uTetherStart;
+uniform float uFarDamp;
+uniform float uBurstStr;
 ${NOISE}
 void main(){
   vec2 uv=gl_FragCoord.xy/resolution.xy;
@@ -73,24 +83,24 @@ void main(){
   // 滑鼠：沿著滑鼠移動方向打飛＋往外撥開，力道看滑鼠速度
   vec2 dm=pos.xy-uMouse.xy;
   float md=length(dm);
-  float fall=smoothstep(1.3,0.,md)*uMouseActive;
+  float fall=smoothstep(uMRadius,0.,md)*uMouseActive;
   // 滑鼠速度封頂：甩得再快，粒子也只被撥開一小段
   vec3 mv=uMouseVel;
   float spd=length(mv.xy);
-  if(spd>5.){mv*=5./spd;spd=5.;}
+  if(spd>uMSpeedCap){mv*=uMSpeedCap/spd;spd=uMSpeedCap;}
   vec3 radial=vec3(normalize(dm+1e-5),(r-.5)*1.4);
-  acc+=(mv*(1.2+r*1.2)+radial*(.3+spd*.5))*fall*(4.+r*3.);
+  acc+=(mv*uMDrag*(1.+r)+radial*(uMPush+spd*uMPushSpd))*fall*uMForce*(1.+r*.75);
   // 被撥離目標超過一定距離就強力拉回（換頁期間不作用，以免影響轉場）
-  acc+=toT*smoothstep(.35,1.1,dist)*28.*(1.-uChaos);
+  acc+=toT*smoothstep(uTetherStart,uTetherStart+.75,dist)*uTether*(1.-uChaos);
 
   // 點擊爆開：一次性的往外衝量
   vec3 bd=pos-uBurstOrigin;
   float bl=length(bd);
-  acc+=normalize(bd+vec3(1e-4,0.,0.)+(nx.xyz-.5)*.05)*uBurst*smoothstep(4.,0.,bl)*(40.+r*80.);
+  acc+=normalize(bd+vec3(1e-4,0.,0.)+(nx.xyz-.5)*.05)*uBurst*uBurstStr*smoothstep(4.,0.,bl)*(40.+r*80.);
 
   vel+=acc*uDt;
   // 離目標越遠阻尼越大：被撥開的粒子很快煞住，不會飛太遠
-  vel*=exp(-(uDamp+loose*3.)*uDt);
+  vel*=exp(-(uDamp+loose*uFarDamp)*uDt);
   gl_FragColor=vec4(vel,1.);
 }
 `
@@ -182,14 +192,25 @@ export class ParticleMorph {
       uReveal: { value: 1 },
       uTime: { value: 0 },
       uDt: { value: 0.016 },
-      uSpring: { value: 7 },
-      uDamp: { value: 3.2 },
+      uSpring: { value: 7.2 },
+      uDamp: { value: 2.8 },
       uChaos: { value: 0 },
       uMouse: { value: new THREE.Vector3(99, 99, 0) },
       uMouseVel: { value: new THREE.Vector3() },
       uMouseActive: { value: 0 },
       uBurstOrigin: { value: new THREE.Vector3() },
       uBurst: { value: 0 },
+      // 以下可在開發模式的調參面板即時調整
+      uMRadius: { value: 1.45 },
+      uMSpeedCap: { value: 9 },
+      uMDrag: { value: 1.8 },
+      uMPush: { value: 0.3 },
+      uMPushSpd: { value: 1 },
+      uMForce: { value: 4.8 },
+      uTether: { value: 16 },
+      uTetherStart: { value: 0.7 },
+      uFarDamp: { value: 1.6 },
+      uBurstStr: { value: 1.5 },
     })
     this.posVar.material.uniforms.uDt = { value: 0.016 }
     const err = gpu.init()

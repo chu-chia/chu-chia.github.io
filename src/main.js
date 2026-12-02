@@ -97,6 +97,18 @@ const n = projects.length
 $sections.innerHTML = heroHTML() + projects.map(projectHTML).join('') + aboutHTML(n + 1) + skillsHTML(n + 2) + contactHTML(n + 3)
 const sectionEls = [...document.querySelectorAll('.section')]
 
+// 標題一律單行：寬度放不下就把字縮小到剛好
+function fitTitles() {
+  for (const el of document.querySelectorAll('.p-title')) {
+    el.style.fontSize = ''
+    const max = el.parentElement.clientWidth
+    const w = el.scrollWidth
+    if (w > max) el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * (max / w) * 0.98}px`
+  }
+}
+document.fonts.ready.then(fitTitles)
+addEventListener('resize', fitTitles)
+
 /* ---------- three ---------- */
 const canvas = document.getElementById('gl')
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
@@ -114,6 +126,7 @@ const dust = createDust(isMobile ? 220 : 520)
 scene.add(dust.points)
 
 const morph = new ParticleMorph(renderer, SIM, { half: isMobile })
+if (import.meta.env.DEV) import('./tuner.js').then((m) => m.createTuner(morph.sim))
 const group = new THREE.Group()
 group.add(morph.points)
 scene.add(group)
@@ -174,11 +187,15 @@ function goTo(index) {
 let lockUntil = 0
 let wheelAcc = 0
 let lastInner = 0
+let lastStepAt = 0
+let lastWheelAt = 0
+let prevAbs = 0
 
 function step(dir) {
   const next = Math.min(Math.max(current + dir, 0), sectionEls.length - 1)
   if (next === current) return
-  lockUntil = performance.now() + 1100
+  lastStepAt = performance.now()
+  lockUntil = lastStepAt + 1100
   wheelAcc = 0
   goTo(next)
 }
@@ -193,12 +210,26 @@ function canScrollInside(target, dy) {
 addEventListener('wheel', (e) => {
   if (!ready) return
   const now = performance.now()
-  if (canScrollInside(e.target, e.deltaY)) { lastInner = now; return }
+  if (canScrollInside(e.target, e.deltaY)) { lastInner = lastWheelAt = now; prevAbs = Math.abs(e.deltaY); return }
   e.preventDefault()
+  // 觸控板慣性的 delta 會越來越小；突然變大代表手指又滑了一次（新手勢）
+  const a = Math.abs(e.deltaY)
+  const gap = now - lastWheelAt
+  const fresh = gap > 250 || (a > 12 && a > prevAbs * 1.6)
+  const inertia = !fresh && (a < prevAbs || a <= 6)
+  prevAbs = a
+  lastWheelAt = now
   // 卡片剛捲到底：這一串慣性不換頁，要重新滑一次
-  if (now - lastInner < 450) { lastInner = now; return }
-  // 觸控板慣性會連續送事件：鎖定期間的事件只延長鎖定，不換頁
-  if (now < lockUntil) { lockUntil = Math.max(lockUntil, now + 180); return }
+  if (now - lastInner < 450 && !fresh) { lastInner = now; return }
+  lastInner = 0
+  // 鎖定期間（換頁後 1.1 秒）：新手勢超過 0.45 秒就放行，其餘忽略
+  if (now < lockUntil) {
+    if (fresh && now - lastStepAt > 450) lockUntil = 0
+    else return
+  }
+  // 慣性尾巴不算數；持續滾動（delta 沒在變小）照常換頁
+  if (inertia) { wheelAcc = 0; return }
+  if (fresh) wheelAcc = 0
   wheelAcc += e.deltaY
   if (Math.abs(wheelAcc) > 30) step(Math.sign(wheelAcc))
 }, { passive: false })
