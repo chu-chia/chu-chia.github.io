@@ -1,0 +1,252 @@
+import * as THREE from 'three'
+import gsap from 'gsap'
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js'
+import { ParticleMorph } from './particles.js'
+import { loadShapes } from './shapes.js'
+import { createBackground, createDust } from './background.js'
+import { Sound } from './audio.js'
+import { hero, projects } from './content.js'
+
+const params = new URLSearchParams(location.search)
+const previewShape = params.get('shape') // ?shape=ar 只看單一形狀，挑模型用
+const isMobile = matchMedia('(max-width: 760px)').matches
+const COUNT = isMobile ? 26000 : 72000
+
+/* ---------- DOM ---------- */
+const $sections = document.getElementById('sections')
+const pad = (n) => String(n).padStart(2, '0')
+
+function heroHTML() {
+  return `
+  <section class="section hero" id="top" data-shape="${hero.shape}">
+    <div class="section-inner">
+      <p class="hero-en mono">${hero.en}</p>
+      <p class="hero-sub">${hero.sub}</p>
+    </div>
+  </section>`
+}
+
+function projectHTML(p, i) {
+  const links = (p.links || []).map((l) => `<a class="p-link" href="${l.href}" target="_blank" rel="noopener">${l.label}</a>`).join('')
+  const shots = (p.shots || [])
+    .map((s) => (s ? `<img src="${s}" alt="" loading="lazy" />` : `<div class="shot-empty">SCREENSHOT · 待補</div>`))
+    .join('')
+  return `
+  <section class="section project" id="${p.id}" data-shape="${p.shape}">
+    <div class="section-inner">
+      <p class="p-index mono"><i>${pad(i + 1)}</i>${p.zh}</p>
+      <h2 class="p-title">${p.title}</h2>
+      <p class="p-line">${p.line}</p>
+      <div class="p-tags mono">${p.tags.map((t) => `<span>${t}</span>`).join('')}</div>
+      <div class="p-actions">
+        <button class="p-btn" type="button" data-toggle>MORE ＋</button>
+        ${links}
+      </div>
+      <div class="p-card"><div>
+        <div class="p-card-body">
+          <p>${p.body}</p>
+          <ul>${p.points.map((x) => `<li>${x}</li>`).join('')}</ul>
+          ${p.role ? `<p class="p-role">ROLE · ${p.role}</p>` : ''}
+          ${shots ? `<div class="p-shots">${shots}</div>` : ''}
+        </div>
+      </div></div>
+    </div>
+  </section>`
+}
+
+$sections.innerHTML = heroHTML() + projects.map(projectHTML).join('')
+const sectionEls = [...document.querySelectorAll('.section')]
+
+/* ---------- three ---------- */
+const canvas = document.getElementById('gl')
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.setSize(innerWidth, innerHeight)
+renderer.setClearColor(0x000000, 1)
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 60)
+camera.position.set(0, 0, 9)
+
+const bg = createBackground(`/bg/${params.get('bg') || 'concrete'}.jpg`)
+scene.add(bg.mesh)
+const dust = createDust(isMobile ? 220 : 520)
+scene.add(dust.points)
+
+const morph = new ParticleMorph(COUNT)
+const group = new THREE.Group()
+group.add(morph.points)
+scene.add(group)
+
+const composer = new EffectComposer(renderer)
+composer.addPass(new RenderPass(scene, camera))
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.7, 0.5, 0.32)
+composer.addPass(bloom)
+composer.addPass(new OutputPass())
+
+/* ---------- 版面：粒子放哪裡 ---------- */
+function layoutFor(index) {
+  const isHero = index === 0
+  const visibleW = 2 * camera.position.z * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect
+  if (isMobile) {
+    const scale = isHero ? (visibleW * 0.86) / 6.4 : (visibleW * 0.82) / 4.8
+    return { x: 0, y: isHero ? 0.6 : 1.55, scale }
+  }
+  const scale = Math.min(1, isHero ? (visibleW * 0.7) / 6.4 : (visibleW * 0.42) / 4.8)
+  return { x: isHero ? 0 : visibleW * 0.17, y: isHero ? 0.35 : 0, scale }
+}
+
+/* ---------- 狀態 ---------- */
+const sound = new Sound()
+let shapes = {}
+let current = -1
+let spin = 0 // 形狀轉動幅度：名字幾乎不轉，模型慢慢擺
+const mouse = new THREE.Vector2()
+const mouseSmooth = new THREE.Vector2()
+const mouseWorld = new THREE.Vector3()
+const raycaster = new THREE.Raycaster()
+const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
+
+function goTo(index) {
+  if (index === current || !shapes) return
+  current = index
+  const el = sectionEls[index]
+  const shape = shapes[el.dataset.shape]
+  sectionEls.forEach((s, i) => s.classList.toggle('active', i === index))
+  document.getElementById('counter').textContent = `${pad(index)} / ${pad(projects.length)}`
+  if (!shape) return
+  morph.setTarget(shape)
+  gsap.killTweensOf(morph.uniforms.uProgress)
+  gsap.to(morph.uniforms.uProgress, { value: 1, duration: 2.4, ease: 'none' })
+  const l = layoutFor(index)
+  gsap.to(group.position, { x: l.x, y: l.y, duration: 2, ease: 'power3.inOut' })
+  gsap.to(group.scale, { x: l.scale, y: l.scale, z: l.scale, duration: 2, ease: 'power3.inOut' })
+  // 縮小時粒子變密，點也跟著縮小、變淡，避免糊成一團
+  gsap.to(morph.uniforms.uSize, { value: 26 * Math.pow(l.scale, 0.45), duration: 2 })
+  gsap.to(morph.uniforms.uOpacity, { value: Math.min(1, Math.pow(l.scale, 0.4)), duration: 2 })
+  gsap.to({ v: spin }, { v: index === 0 ? 0.08 : 0.32, duration: 2, onUpdate() { spin = this.targets()[0].v } })
+  sound.whoosh()
+}
+
+function activeIndex() {
+  const mid = innerHeight / 2
+  let best = 0
+  let bestD = Infinity
+  sectionEls.forEach((s, i) => {
+    const r = s.getBoundingClientRect()
+    const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid))
+    if (d < bestD) { bestD = d; best = i }
+  })
+  return best
+}
+
+/* ---------- 事件 ---------- */
+addEventListener('scroll', () => { if (Object.keys(shapes).length) goTo(activeIndex()) }, { passive: true })
+
+addEventListener('pointermove', (e) => {
+  mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  morph.uniforms.uMouseActive.value = e.pointerType === 'mouse' ? 1 : 0.6
+})
+document.addEventListener('pointerleave', () => { morph.uniforms.uMouseActive.value = 0 })
+
+addEventListener('pointerdown', (e) => {
+  if (e.target.closest('a, button, .p-card-body, img')) return
+  morph.uniforms.uBurstOrigin.value.copy(mouseWorld)
+  gsap.killTweensOf(morph.uniforms.uBurst)
+  gsap.timeline()
+    .to(morph.uniforms.uBurst, { value: 1, duration: 0.22, ease: 'power3.out' })
+    .to(morph.uniforms.uBurst, { value: 0, duration: 1.8, ease: 'power3.inOut' })
+  sound.burst()
+})
+
+$sections.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-toggle]')
+  if (!btn) return
+  const sec = btn.closest('.section')
+  const open = sec.classList.toggle('open')
+  btn.textContent = open ? 'LESS －' : 'MORE ＋'
+})
+
+const $sound = document.getElementById('sound')
+$sound.addEventListener('click', () => {
+  const on = sound.toggle()
+  $sound.querySelector('b').textContent = on ? 'ON' : 'OFF'
+  $sound.setAttribute('aria-pressed', String(on))
+})
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight
+  camera.updateProjectionMatrix()
+  renderer.setSize(innerWidth, innerHeight)
+  composer.setSize(innerWidth, innerHeight)
+  bg.uniforms.uRes.value.set(innerWidth, innerHeight)
+})
+
+/* ---------- 游標 ---------- */
+const dot = document.getElementById('cursor-dot')
+const ring = document.getElementById('cursor-ring')
+const cur = { x: innerWidth / 2, y: innerHeight / 2, rx: innerWidth / 2, ry: innerHeight / 2 }
+addEventListener('pointermove', (e) => { cur.x = e.clientX; cur.y = e.clientY })
+document.addEventListener('pointerover', (e) => {
+  document.body.classList.toggle('cursor-hover', !!e.target.closest('a, button'))
+})
+
+/* ---------- 迴圈 ---------- */
+const clock = new THREE.Timer()
+function frame() {
+  clock.update()
+  const dt = Math.min(clock.getDelta(), 0.05)
+  const t = clock.getElapsed()
+  morph.uniforms.uTime.value = t
+  dust.uniforms.uTime.value = t
+
+  mouseSmooth.lerp(mouse, 1 - Math.pow(0.001, dt))
+  camera.position.x = mouseSmooth.x * 0.55
+  camera.position.y = mouseSmooth.y * 0.35
+  camera.lookAt(0, 0, 0)
+  bg.uniforms.uMouse.value.copy(mouseSmooth)
+
+  raycaster.setFromCamera(mouse, camera)
+  raycaster.ray.intersectPlane(plane, mouseWorld)
+  if (mouseWorld) morph.uniforms.uMouse.value.copy(mouseWorld)
+
+  group.rotation.y = Math.sin(t * 0.25) * spin
+  group.rotation.x = Math.sin(t * 0.17) * spin * 0.15
+
+  composer.render()
+
+  cur.rx += (cur.x - cur.rx) * 0.18
+  cur.ry += (cur.y - cur.ry) * 0.18
+  dot.style.transform = `translate3d(${cur.x}px, ${cur.y}px, 0) translate(-50%, -50%)`
+  ring.style.transform = `translate3d(${cur.rx}px, ${cur.ry}px, 0) translate(-50%, -50%)`
+
+  requestAnimationFrame(frame)
+}
+
+/* ---------- 啟動 ---------- */
+async function start() {
+  document.body.classList.add('is-loading')
+  const $pct = document.getElementById('loader-pct')
+  const names = previewShape ? [previewShape] : [...new Set(sectionEls.map((s) => s.dataset.shape))]
+  const shown = { v: 0 }
+  shapes = await loadShapes(names, COUNT, (p) => {
+    gsap.to(shown, { v: p * 100, duration: 0.4, onUpdate: () => { $pct.textContent = Math.round(shown.v) } })
+  })
+  await new Promise((r) => setTimeout(r, 450))
+  document.getElementById('loader').classList.add('done')
+  document.body.classList.remove('is-loading')
+  requestAnimationFrame(frame)
+
+  if (previewShape) {
+    morph.setTarget(shapes[previewShape])
+    gsap.to(morph.uniforms.uProgress, { value: 1, duration: 2.4, ease: 'none' })
+    spin = 0.55
+    return
+  }
+  goTo(activeIndex())
+}
+
+start()
