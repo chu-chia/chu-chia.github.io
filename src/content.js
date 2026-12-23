@@ -80,7 +80,7 @@ export const projects = [
     shape: 'blocks',
     title: 'Block Blast Bot',
     zh: 'Block Blast 自動遊玩',
-    line: '截圖辨識 8×8 盤面和下方 3 個方塊，搜尋演算法算出最佳放法，再用滑鼠自動拖曳。不用 AI 模型，最高分超過 235 萬。',
+    line: '截圖辨識 8×8 盤面和下方 3 個方塊，搜尋演算法算出最佳放法，再用滑鼠自動拖曳。不用 AI 模型，Android 長時間掛機最高 9 億分。',
     tags: ['Python', 'OpenCV', 'Beam Search', 'Bitboard', 'ADB', 'Telegram Bot'],
     body: '遊戲畫面從 iPhone 鏡像、Android scrcpy 或模擬器來都可以，程式只看螢幕上的遊戲視窗。求解器用 bitboard 表示盤面，beam search 一次考慮三個方塊的所有放法，評估消行、空洞與平整度。',
     points: [
@@ -89,6 +89,7 @@ export const projects = [
       '支援 macOS 與 Windows；Android 可用 adb 直接截圖與觸控，不佔用滑鼠',
       '長時間掛機有監控程式：Telegram 通知與指令、手機溫度與電量、結束寄 Email',
     ],
+    links: [{ label: 'REPO ↗', href: 'https://github.com/chu-chia/block-blast-bot' }],
     shots: ['/shots/blockblast.jpg'],
   },
   {
@@ -105,7 +106,7 @@ export const projects = [
       '轉盤：可以依條件、收藏，或匯入 Google 地圖清單來抽',
       '深色模式、收藏、離我最近排序；學生小撇步頁由資料自動計算',
     ],
-    links: [{ label: 'LIVE ↗', href: 'https://school-food-map.netlify.app/' }],
+    links: [{ label: 'LIVE ↗', href: 'https://chu-chia.github.io/school-food-map/' }, { label: 'REPO ↗', href: 'https://github.com/chu-chia/school-food-map' }],
     shots: ['/shots/food-map.jpg', '/shots/food-wheel.jpg'],
   },
   {
@@ -124,6 +125,23 @@ export const projects = [
     ],
     links: [{ label: 'REPORT ↗', href: 'https://chu-chia.github.io/wealth-report/' }],
     shots: ['/shots/wealth-cover.jpg', '/shots/wealth-rq.jpg'],
+  },
+  {
+    id: 'spacex',
+    shape: 'orbit',
+    title: 'Who Owns Orbit',
+    zh: 'SpaceX 如何佔領地球軌道',
+    line: 'DBMS 期末專題：用 MongoDB 分析火箭回收與太空擁擠，看一家公司怎麼改變整條軌道。',
+    tags: ['MongoDB', 'MQL', 'Python', 'Atlas Charts', 'Three.js', 'Open Data'],
+    body: '四個公開來源共 21 萬筆原始紀錄，清洗後存成 79,706 份文件。發射紀錄內嵌助推器與降落結果，太空物體內嵌擁有者與軌道，再用 13 支 MQL 回答五個問題，最後做成可以直接上台報告的互動網頁。',
+    points: [
+      '研究問題：太空競賽換誰當主角、回收火箭的影響、軌道多擠、太空垃圾是誰造成的',
+      '資料來源：Launch Library 2、CelesTrak、Space-Track、GCAT，記錄下載時間與 SHA-256',
+      '3D 地球畫出在軌物體，每張圖都能按 M 看背後的 MQL',
+      '擔任組長',
+    ],
+    links: [{ label: 'REPORT ↗', href: 'https://chu-chia.github.io/spacex-orbit/' }],
+    shots: ['/shots/spacex-crowd.jpg', '/shots/spacex-turn.jpg'],
   },
   {
     id: 'sms',

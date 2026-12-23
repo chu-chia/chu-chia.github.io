@@ -190,6 +190,29 @@ function wealthBars(count) {
   return build(parts, count, [0.2, -0.5, 0])
 }
 
+// 期末資料庫「SpaceX 如何佔領地球軌道」：經緯線地球、三條傾斜軌道與一圈圈衛星
+function orbitGlobe(count) {
+  const parts = []
+  const r = 1.25
+  const sphere = (lat, lon, k = r) => [Math.cos(lat) * Math.cos(lon) * k, Math.sin(lat) * k, Math.cos(lat) * Math.sin(lon) * k]
+  for (let i = -2; i <= 2; i++) {
+    const lat = i * 0.5
+    parts.push([() => sphere(lat, R() * Math.PI * 2), Math.cos(lat) * 1.6])
+  }
+  for (let i = 0; i < 8; i++) parts.push([() => sphere((R() - 0.5) * Math.PI, (i * Math.PI) / 4), 0.9])
+  // 軌道：半徑、傾角、升交點；線上每隔一段放一顆衛星
+  const orbits = [[1.75, 0.92, 0], [1.95, 0.92, 2.1], [2.2, 1.5, 1], [2.45, 0.35, 4]]
+  for (const [q, inc, node] of orbits) {
+    const at = (a, dx = 0, dy = 0) => {
+      const x = Math.cos(a) * (q + dx), y = Math.sin(a) * (q + dx) * Math.sin(inc) + dy, z = Math.sin(a) * (q + dx) * Math.cos(inc)
+      return [x * Math.cos(node) + z * Math.sin(node), y, -x * Math.sin(node) + z * Math.cos(node)]
+    }
+    parts.push([() => at(R() * Math.PI * 2), q * 1.1])
+    for (let k = 0; k < 10; k++) parts.push([() => at((k * Math.PI) / 5, (R() - 0.5) * 0.1, (R() - 0.5) * 0.1), 0.28])
+  }
+  return build(parts, count, [0.25, 0, 0.18])
+}
+
 // 校務管理系統：後台畫面線框（側欄、統計卡、折線圖、表格）
 function dashboard(count) {
   const parts = []
@@ -541,4 +564,4 @@ function coins(count) {
   return build(parts, count, [0.25, -0.45, 0])
 }
 
-export const WIREFRAMES = { road: mountainRoad, luggage, tower101: taipei101, chip, gamepad, coins, clapper, fuji, fujiPlane: (n) => fuji(n, { plane: true }), esp32, camera: cinemaCamera, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, sms: dashboard, ticket }
+export const WIREFRAMES = { road: mountainRoad, luggage, tower101: taipei101, chip, gamepad, coins, clapper, fuji, fujiPlane: (n) => fuji(n, { plane: true }), esp32, camera: cinemaCamera, phone: phoneAgent, blocks: blockBlast, map: foodMap, wealth: wealthBars, orbit: orbitGlobe, sms: dashboard, ticket }
